@@ -4418,15 +4418,16 @@ These document-level exceptions were measured at CLI 5.163.1 and Python SDK
 5.41.3. They add to the retained historical measurements above. Each linked
 evaluation validates the OpenAPI document, generates in both modes, builds and
 installs the strict SDK wheel, and imports every generated Python module.
-The example values are annotations; an example disagreeing with its schema
-does not invalidate the document. This records generation soundness, not
+Each document below is listed because its refusal is a limitation of Fern's. An
+example that Fern reports as contradicting its own schema is a fault of the
+document, and crozier refuses it. This records generation soundness, not
 byte parity or correctness of every example in the SDK.
 
 | document SHA-256 | Fern limitation and crozier outcome | strict SDK evaluation |
 |---|---|---|
-| `0ceee3870e41b0bfb0d72172b352d6a12e5dfdfc8dd4e3f2ec28a380d3e33470` | camptocamp: valid OpenAPI; Fern refuses an example or type it cannot represent. Crozier generates in both modes. | [SDK evidence](openapi-surface/fern-refusals/limitations/0ceee3870e41b0bfb0d72172b352d6a12e5dfdfc8dd4e3f2ec28a380d3e33470.json) |
-| `68532ae0fec4c3f1d5db0d88a3f6f77df1a5a0be439c05969aa2f18a77daffa6` | pangea: valid OpenAPI; Fern refuses an example or type it cannot represent. Crozier generates in both modes. | [SDK evidence](openapi-surface/fern-refusals/limitations/68532ae0fec4c3f1d5db0d88a3f6f77df1a5a0be439c05969aa2f18a77daffa6.json) |
-| `7fa75eeafef9f358e62452d7f5663b228422274f9b16262de141ec8caa761ff2` | pyroscope: valid OpenAPI; Fern refuses an example or type it cannot represent. Crozier generates in both modes. | [SDK evidence](openapi-surface/fern-refusals/limitations/7fa75eeafef9f358e62452d7f5663b228422274f9b16262de141ec8caa761ff2.json) |
+| `0ceee3870e41b0bfb0d72172b352d6a12e5dfdfc8dd4e3f2ec28a380d3e33470` | camptocamp: valid OpenAPI; Fern refuses an optional GeoJSON object as a query parameter (`optional<root.GeometryGeoJson> is not a valid type for a query parameter`). Crozier generates in both modes. The document also holds one wrong example, text on the number `storageCrsCoordinateEpoch`, which Fern does not report. | [SDK evidence](openapi-surface/fern-refusals/limitations/0ceee3870e41b0bfb0d72172b352d6a12e5dfdfc8dd4e3f2ec28a380d3e33470.json) |
+| `68532ae0fec4c3f1d5db0d88a3f6f77df1a5a0be439c05969aa2f18a77daffa6` | pangea: valid OpenAPI; Fern splits the document into files and declares one type twice (`PangeaResponseStatus is already declared in audit.yml`). Crozier generates in both modes. | [SDK evidence](openapi-surface/fern-refusals/limitations/68532ae0fec4c3f1d5db0d88a3f6f77df1a5a0be439c05969aa2f18a77daffa6.json) |
+| `7fa75eeafef9f358e62452d7f5663b228422274f9b16262de141ec8caa761ff2` | pyroscope: valid OpenAPI; Fern refuses an example it made up itself, the name of a number header as its value (`Expected example to be a double. Example is: "Connect-Timeout-Ms"`). Crozier generates in both modes. | [SDK evidence](openapi-surface/fern-refusals/limitations/7fa75eeafef9f358e62452d7f5663b228422274f9b16262de141ec8caa761ff2.json) |
 | `981dd0a3479197032c4ebd98b040f6a53d4b6878d008a3a83518fb1f7fc5e269` | braille-dev's integrations document, measured at CLI 5.216.0 and Python SDK 5.42.0 (#991): valid OpenAPI; Fern names components `TaxCode` and `Tax_Code` alike and validates its response example of the earlier against the later, refusing `Example is missing required property`. Crozier gives each component its own class and generates in both modes. | [SDK evidence](openapi-surface/fern-refusals/limitations/981dd0a3479197032c4ebd98b040f6a53d4b6878d008a3a83518fb1f7fc5e269.json) |
 
 The documents below are downloaded specs, measured at CLI 5.216.0 and Python SDK
