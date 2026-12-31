@@ -1270,11 +1270,7 @@ sha256	document	keys	outcome	detail
 6168158b5b9a2bddacab21f6a796720e7a53a62b1cace039a269e804b7968148	UNIPaaS/openapi/spec/openapi.json	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 617d3880e87e6afb360b5b65e005f6215d62b72f0e7a9b858f3a281cc66bc727	ifpeopensource/merenda-server/docs/swagger.yaml	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 6180810d43c485aa6f9e1dcb48494de193378ac07983d745437c459f7690f6d9	tewhatuora/schemas/openapi/Composition-openapi.json	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
-<<<<<<< HEAD
-61928fc497ff519dc5baef48b4431f455ab9aa51e67d77380337d00b71004831	hashgraph/guardian/docs/.gitbook/assets/swagger (4) (2).yaml	combo-body-property-named-as-path-param	differing	literals: differs, python-enums: differs (docs/byte-match-ledger-measurements/comparisons.tsv)
-=======
 61928fc497ff519dc5baef48b4431f455ab9aa51e67d77380337d00b71004831	hashgraph/guardian/docs/.gitbook/assets/swagger (4) (2).yaml	combo-body-property-named-as-path-param	byte-matched	literals: match, python-enums: match (docs/byte-match-ledger-measurements/comparisons.tsv)
->>>>>>> cf75433f8f
 61ad3e7e2530217f019eb825bcfc2d56185d72598277ffdbb7a2041e25368d43	WSO2SADemo/wso2_full_platform_k8/k8_deployments/api-platform-helm-gateway-1.1.2/platform-api/src/resources/openapi.yaml	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 61b8529dba13f5d09c7d7527c627a5e318f87a7e98ec81a72b9ca2b8ef8147fd	googleapis.com/apphub/v1alpha	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 61b855af4bdabd0a33c36504d0c5671b852f6e1c1826430cac8f54c26c4d1d32	api-evangelist/novu/openapi/novu-workflows-api-openapi.yml	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
@@ -2014,11 +2010,7 @@ sha256	document	keys	outcome	detail
 95db9069f54cdc1eb1f35bb95cbbe29cfc4c08cff230ff4570b42e399fd6ed7b	DarkoArnautov/Rithum_ShipStation_Middleware_API/api_doc/openapi.yaml	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 95ea9062485118d6a8abed8250b9bfbf94e4de0f55e9c5611da6805864f9a26e	av1155/houndarr/docs/api/radarr_openapi.json	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 9627692a150f0f819cf941c74bde9c2b5ecd443436d30915f4ce51ecef38479f	notcubik/slabs/docs/openapi.yaml	combo-body-property-named-as-path-param	byte-matched	literals: match, python-enums: match; byte-matched, registered as corpus row 7526 (`slabs-notes`) for the unions its parameters and errors declare
-<<<<<<< HEAD
-96381b7870c1feb7316280409a869b10b36e4eadba226c8b1c5bbc0630834106	ziozzang/hangang/docs/openapi.json	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
-=======
 96381b7870c1feb7316280409a869b10b36e4eadba226c8b1c5bbc0630834106	ziozzang/hangang/docs/openapi.json	combo-body-property-named-as-path-param	differing	literals: differs, python-enums: differs (docs/byte-match-ledger-measurements/comparisons.tsv)
->>>>>>> cf75433f8f
 96447c6a53cd6947f07c9de68bffc51955fac8ef00433ffe6d9445c8ae53d641	speakeasy-api/developer-docs/public/assets/openapi/django/openapi.yaml.txt	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 965cbfc04f573e15ee703563070270761c7e714bfc4c585c35fd5e1993d249ec	googleapis-servicebroker	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 96768466f2f00b8fd7effbed910ebaf79fac778eb3ec26d1fdd5798e84ce9655	mxkissnr/gaggiuino-local-profiler/gaggiuino-local-profiler/go/internal/system/openapi.yaml	combo-body-property-named-as-path-param,combo-success-oneof-nullable	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
@@ -3406,11 +3398,7 @@ fb8a076a176e5c86c9f5390949f17ac724c4bde6cfbfd663dc6a55d1ebb064fd	googleapis.com/
 fb8d3354bfbbd0bbd8fc8454dc8e22cbac1455aa9751f0f16d32c52ce320d34c	anvai-labs/agentbrowser/openapi.json	combo-success-oneof-nullable	byte-matched	literals: match, python-enums: match; byte-matched, unregistered: `combo-success-oneof-nullable`: no registered witness; registration owed
 fb9b65b98f06227dbd877a133bae1343edf81dea9c22205b720e25345c8e6188	github/rest-api-description/descriptions-next/ghes-3.12/ghes-3.12.yaml	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 fba16690827d8f0c93bdac63d340d24378c952ed9b0df086ca096f6ba0393630	BanditsHQ/mintlify-docs/openapi.yaml	combo-body-property-named-as-path-param	differing	literals: differs, python-enums: differs (docs/byte-match-ledger-measurements/comparisons.tsv)
-<<<<<<< HEAD
-fbb9c3dc4e8a1a357202371b69d6e420d5d9d7505b002f80c6d7c8898c465127	SAP-samples/hana-opensap-cloud-2020/docs/MasterDataService.openapi3.json	combo-body-property-named-as-path-param	differing	literals: differs, python-enums: differs (docs/byte-match-ledger-measurements/comparisons.tsv)
-=======
 fbb9c3dc4e8a1a357202371b69d6e420d5d9d7505b002f80c6d7c8898c465127	SAP-samples/hana-opensap-cloud-2020/docs/MasterDataService.openapi3.json	combo-body-property-named-as-path-param	byte-matched	literals: match, python-enums: match (docs/byte-match-ledger-measurements/comparisons.tsv)
->>>>>>> cf75433f8f
 fbd88f6c60288d0b67edd0a6be8649a87f579a620146732cd3557dfe1e8e0abe	apideck.com/ats/10.0.0	combo-body-property-named-as-path-param	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 fc03fd3c2e36a669014b0271830e1d68b0bad02750690c0bda0650e010628504	registered-literals-francineo-easa-dxcomponents-fc03fd3c	combo-array-unresolved-nested-pointer,combo-request-unresolved-nested-pointer,combo-response-unresolved-nested-pointer	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)
 fc0f2e548350ae8dce93d5345668de2c84adcacd7d969b4065223df4a6eae92e	PiedPipers5/polyverse/docs/openapi.json	combo-unrequired-tag-oneof-reference	unsettled	no pair tree in the certified-tree store; generation outside closeout's bound (manager ruling a17)

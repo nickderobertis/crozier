@@ -20100,8 +20100,6 @@ tests/fixtures/duragraph/expected	tests/fixtures/duragraph/expected	src/fern/cor
 tests/fixtures/duragraph/expected	tests/fixtures/duragraph/expected	src/fern/core/pydantic_utilities.py	291	discriminated-union-v1-wire-keys
 tests/fixtures/duragraph/expected	tests/fixtures/duragraph/expected	src/fern/core/pydantic_utilities.py	336	xml-model-response-field-names
 tests/fixtures/duragraph/expected	tests/fixtures/duragraph/expected	src/fern/core/query_encoder.py	5	object-query-parameter-form-style
-<<<<<<< HEAD
-=======
 tests/fixtures/dwolla-funding-sources/expected	tests/fixtures/dwolla-funding-sources/expected	README.md	64	readme-environment-constructor-arguments
 tests/fixtures/dwolla-funding-sources/expected	tests/fixtures/dwolla-funding-sources/expected	reference.md	401	reference-anchor-follows-corrected-client
 tests/fixtures/dwolla-funding-sources/expected	tests/fixtures/dwolla-funding-sources/expected	reference.md	436	unsatisfied-body-example-arguments
@@ -20123,7 +20121,6 @@ tests/fixtures/dwolla-funding-sources/expected	tests/fixtures/dwolla-funding-sou
 tests/fixtures/dwolla-funding-sources/expected	tests/fixtures/dwolla-funding-sources/expected	src/fern/core/query_encoder.py	5	object-query-parameter-form-style
 tests/fixtures/dwolla-funding-sources/expected	tests/fixtures/dwolla-funding-sources/expected	src/fern/funding_sources/client.py	260	unsatisfied-body-example-arguments
 tests/fixtures/dwolla-funding-sources/expected	tests/fixtures/dwolla-funding-sources/expected	src/fern/funding_sources/client.py	654	unsatisfied-body-example-arguments
->>>>>>> cf75433f8f
 tests/fixtures/dynatrace-automation/expected	tests/fixtures/dynatrace-automation/expected	reference.md	38	schema-rejected-name-example
 tests/fixtures/dynatrace-automation/expected	tests/fixtures/dynatrace-automation/expected	reference.md	118	schema-rejected-name-example
 tests/fixtures/dynatrace-automation/expected	tests/fixtures/dynatrace-automation/expected	reference.md	438	schema-rejected-name-example

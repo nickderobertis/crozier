@@ -482,10 +482,7 @@ crozier-e2e::e2e dstack_rest_plugin_matches_fern_output
 crozier-e2e::e2e dub_openapi_deduped_matches_fern_output
 crozier-e2e::e2e duplicate_example_name_refusal_follows_the_examples_fern_names
 crozier-e2e::e2e duragraph_matches_fern_output
-<<<<<<< HEAD
-=======
 crozier-e2e::e2e dwolla_funding_sources_matches_fern_output
->>>>>>> cf75433f8f
 crozier-e2e::e2e dynatrace_automation_matches_fern_output
 crozier-e2e::e2e dystore_api_matches_fern_output
 crozier-e2e::e2e ebusd_matches_fern_output

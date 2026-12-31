@@ -143,10 +143,7 @@ drawings-anomaly-detection	tests/fixtures/corpus-sources/drawings-anomaly-detect
 dstack-rest-plugin	tests/fixtures/corpus-sources/dstack-rest-plugin/openapi.json	https://raw.githubusercontent.com/dstackai/dstack/6e360246081f6a03a7893536cfd5d74826aa6b65/website/mkdocs/docs/reference/plugins/rest/rest_plugin_openapi.json	399ae505031e03e5d296b65ecdb47ef0eb72c06952f47719a428986ba8bc4e6c
 dub-openapi-deduped	tests/fixtures/corpus-sources/dub-openapi-deduped/openapi.yml	https://raw.githubusercontent.com/remorses/spiceflow/e833993a51144818245a6aa568cd3fa534814ed7/experiments/sdk/scripts/dub-openapi-deduped.yml	fe2e45f792d9747e39133e5f0fe5047a4745d750278e9d0a2a90b76aaecf310d
 duragraph	tests/fixtures/corpus-sources/duragraph/openapi.yaml	https://raw.githubusercontent.com/Duragraph/duragraph/09a18ab59923758bb499e484264ff3125a942a9e/schemas/openapi/duragraph.yaml	0dbac3d61bf847965371b70634a2a2dfc8f087a7dbe516ed0a3472a8ec204500
-<<<<<<< HEAD
-=======
 dwolla-funding-sources	tests/fixtures/corpus-sources/dwolla-funding-sources/openapi.yml	https://raw.githubusercontent.com/api-evangelist/dwolla/eeb8b7aef9c38df8a45d8d6494cc9aaba5e8a6c4/openapi/_original/dwolla-funding-sources-openapi.yml	af510721179ce44d8af37d9fcdcb26ed6199398ef982d1ac32f75e676d139209
->>>>>>> cf75433f8f
 dynatrace-automation	tests/fixtures/corpus-sources/dynatrace-automation/openapi.yaml	https://raw.githubusercontent.com/dynatrace-oss/terraform-provider-dynatrace/1627c66a839c41f6f283d8b22ec975737084fa6a/documentation/schema-history/automation/openapi-1.704.1.yaml	a418f0a9ac737e7844b991d0ac977c65ef0bb1224ff50a0a6715fa59db3e503c
 dystore-api	tests/fixtures/corpus-sources/dystore-api/openapi.yaml	https://raw.githubusercontent.com/dystcz/dystore-api/ffd4d907e6909b0e2b137a490765e144e8d537e7/openapi.yaml	11f419fb0094197b3262ffe844583bb561b34b32bb51aad4a5b8c61dda691c23
 ebusd	tests/fixtures/corpus-sources/ebusd/openapi.yaml	https://raw.githubusercontent.com/john30/ebusd/38db2d28bd5622cadb6078c1662c6f7da5cef891/contrib/html/openapi.yaml	0eeb2ce53cf33fd8bde4ced71137dde2bdb52aa89cbd53807a829ddfae61d95c

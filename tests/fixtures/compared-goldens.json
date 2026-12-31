@@ -1813,10 +1813,7 @@
     "tests/fixtures/dstack-rest-plugin/expected": {},
     "tests/fixtures/dub-openapi-deduped/expected": {},
     "tests/fixtures/duragraph/expected": {},
-<<<<<<< HEAD
-=======
     "tests/fixtures/dwolla-funding-sources/expected": {},
->>>>>>> cf75433f8f
     "tests/fixtures/dynatrace-automation/expected": {},
     "tests/fixtures/dystore-api/expected": {},
     "tests/fixtures/dystore-api/expected-literals": {

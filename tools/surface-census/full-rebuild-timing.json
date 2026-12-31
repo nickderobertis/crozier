@@ -1,63 +1,5 @@
 {
   "schema": 1,
-<<<<<<< HEAD
-  "commit": "d53afc062727424aa71145191ce39c9c0f94da36",
-  "measured_at": "2026-12-30T10:22:32Z",
-  "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
-  "jobs": 4,
-  "cpus": 20,
-  "golden_tests": 564,
-  "fixtures": 41,
-  "seconds": 4912.364,
-  "lock_wait_seconds_excluded": 191.131,
-  "phases": {
-    "build": 303.111,
-    "golden_tests": 3835.344,
-    "fixtures": 172.873,
-    "derivation": 272.139,
-    "other": 328.897
-  },
-  "slowest_golden_tests": [
-    {
-      "test": "registered_literals_apis_guru_openapi_directory_79291d99_matches_fern_output",
-      "seconds": 155.214
-    },
-    {
-      "test": "registered_literals_apis_guru_openapi_directory_d8d536ea_matches_fern_output",
-      "seconds": 135.543
-    },
-    {
-      "test": "discord_com_matches_fern_output",
-      "seconds": 116.85
-    },
-    {
-      "test": "letta_matches_fern_output",
-      "seconds": 111.653
-    },
-    {
-      "test": "immich_matches_fern_output",
-      "seconds": 109.057
-    },
-    {
-      "test": "googleapis_contentwarehouse_v1_matches_fern_output",
-      "seconds": 108.231
-    },
-    {
-      "test": "nextgen_matches_fern_output",
-      "seconds": 101.311
-    },
-    {
-      "test": "netbox_dev_matches_fern_output",
-      "seconds": 86.831
-    },
-    {
-      "test": "llama_cloud_services_matches_fern_output",
-      "seconds": 85.116
-    },
-    {
-      "test": "bunq_matches_fern_output",
-      "seconds": 79.782
-=======
   "commit": "928de60fce45a345c9a8bdcbaea2c9a1a41d069d",
   "measured_at": "2026-12-31T00:39:40Z",
   "reason": "assets/departures.yml changed beyond its entries' prose, and no function digest can attribute it",
@@ -114,7 +56,6 @@
     {
       "test": "mimo_code_opencode_matches_fern_output",
       "seconds": 52.602
->>>>>>> cf75433f8f
     }
   ]
 }

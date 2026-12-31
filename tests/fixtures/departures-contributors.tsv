@@ -1235,10 +1235,7 @@ tests/fixtures/drawings-anomaly-detection/expected	crozier-e2e::e2e	drawings_ano
 tests/fixtures/dstack-rest-plugin/expected	crozier-e2e::e2e	dstack_rest_plugin_matches_fern_output
 tests/fixtures/dub-openapi-deduped/expected	crozier-e2e::e2e	dub_openapi_deduped_matches_fern_output
 tests/fixtures/duragraph/expected	crozier-e2e::e2e	duragraph_matches_fern_output
-<<<<<<< HEAD
-=======
 tests/fixtures/dwolla-funding-sources/expected	crozier-e2e::e2e	dwolla_funding_sources_matches_fern_output
->>>>>>> cf75433f8f
 tests/fixtures/dynatrace-automation/expected	crozier-e2e::e2e	dynatrace_automation_matches_fern_output
 tests/fixtures/dystore-api/expected	crozier-e2e::e2e	dystore_api_matches_fern_output
 tests/fixtures/dystore-api/expected	crozier-e2e::e2e	overlay_goldens::overlay_goldens_match_fern_output

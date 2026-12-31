@@ -2839,8 +2839,6 @@ whose only stored tree that is. No Fern ran for them.
 No remaining difference comes from one of the 18 causes: `detail` names each cause left and
 the task that owns it. Six of the specs matching in both modes are goldens, corpus rows 7525
 to 7530; the seventh, `685e06b8a994`, is another version of the Dub API of row 7530.
-<<<<<<< HEAD
-=======
 
 ## Typed request bodies of the downloaded specs (2026-12-30)
 
@@ -2865,4 +2863,3 @@ the task that owns it. Five of the matching specs are goldens, corpus rows 7465 
 sixth, `7d563b9a8294`, is not one: its only grant limits what a copy may be used for,
 which [`docs/corpus-licensing.md`](../corpus-licensing.md) refuses, so only its hash, its
 source and its two results are recorded here.
->>>>>>> cf75433f8f
