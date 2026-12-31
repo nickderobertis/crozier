@@ -37,7 +37,7 @@ import time
 import unittest
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, NamedTuple
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "tools" / "fern-refusals" / "fern-refusals.py"
@@ -1654,6 +1654,18 @@ MEASURE_LOADS = (
 )
 
 
+class DownloadedMeasurement(NamedTuple):
+    """The `measurements.jsonl` line a downloaded spec's one refused generation is recorded as."""
+
+    key: str
+    digest: str
+    generate_exit: str
+    generate_files: str
+    generate_log: str
+    fern_cli: str
+    fern_python_sdk: str
+
+
 @unittest.skipIf(os.name == "nt", "the stand-in `fern` and `crozier` are POSIX shell scripts")
 class MeasuredAtThePair(unittest.TestCase):
     """`measure` takes every Fern verdict at the certified pair. It runs the REAL
@@ -1871,24 +1883,24 @@ class MeasuredAtThePair(unittest.TestCase):
         )
         log = self.evidence / "logs" / f"{digest}.generate.log"
         log.write_text(f"{PAIR_LINE}[api]: python-sdk a.yml\n  [error] {phrase(self.class_row[4])}\n", "utf-8")
-        record = {
-            "key": digest,
-            "digest": digest,
-            "generate_exit": "1",
-            "generate_files": "0",
-            "generate_log": log.relative_to(self.root).as_posix(),
-            "fern_cli": CERTIFIED["cliVersion"],
-            "fern_python_sdk": CERTIFIED["generatorVersion"],
-        }
+        record = DownloadedMeasurement(
+            key=digest,
+            digest=digest,
+            generate_exit="1",
+            generate_files="0",
+            generate_log=log.relative_to(self.root).as_posix(),
+            fern_cli=CERTIFIED["cliVersion"],
+            fern_python_sdk=CERTIFIED["generatorVersion"],
+        )
         with self.measurements.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record) + "\n")
+            handle.write(json.dumps(record._asdict()) + "\n")
         row = self.measure()[digest]
         self.assertEqual(self.checked(), [])
         self.assertEqual((row["check_exit"], row["generate_exit"], row["crozier_strict_exit"]), ("", "1", "1"))
         result = self.script("build")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         documents = {row[0]: row for row in rows(self.root / "docs" / "fern-refusals" / "documents.tsv")[1:]}
-        self.assertEqual(documents[digest][5:9], ["generate", "1", record["generate_log"], self.CLASS])
+        self.assertEqual(documents[digest][5:9], ["generate", "1", record.generate_log, self.CLASS])
         self.assertEqual(documents[digest][4], "docs/openapi-surface/fern-refusals/downloaded-specs.tsv")
         log.unlink()
         self.assertEqual(self.measure()[digest]["check_exit"], "1")
