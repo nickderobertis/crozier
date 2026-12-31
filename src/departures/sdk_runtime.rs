@@ -300,6 +300,8 @@ pub(super) fn multipart_datetime_part_text(pair: &Pair<'_>, fern: &str, crozier:
 /// Whether `line` calls the `json` module (`json.dumps(…)`, `json.loads(…)`). A
 /// `json=` keyword, an `application/json` content type or a description naming
 /// JSON needs no import.
+/// Driven by `comparison_rules.rs`
+/// `an_unused_json_import_is_explained_beside_a_mention_of_json`.
 fn calls_json_module(line: &str) -> bool {
     ["json.dumps(", "json.loads("].iter().any(|call| {
         line.match_indices(call).any(|(at, _)| {

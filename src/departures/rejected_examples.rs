@@ -1271,6 +1271,8 @@ fn moved_line_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
 /// `<indent>name=[`, `<indent>    "repaired"`, `<indent>],` (walletd's
 /// `addresses`, whose `Hash256` pattern rejects the name). The repair is
 /// judged as if crozier's value stood on Fern's one line.
+/// Driven by `comparison_rules.rs`
+/// `a_rejected_list_of_several_items_is_explained_where_it_wraps`.
 fn wrapped_single_item_region(id: Mechanism, pair: &Pair<'_>) -> Option<Region> {
     let (fern, crozier) = (pair.fern, pair.crozier);
     let mut to_fern = vec![None; crozier.len()];

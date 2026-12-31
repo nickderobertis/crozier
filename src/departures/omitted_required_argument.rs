@@ -18,6 +18,8 @@ fn names(text: &str, name: &str) -> bool {
 
 /// The line opening the example that holds `lines[at]`: a Markdown fence, or
 /// the underline of a docstring's `Examples` heading.
+/// Driven by `comparison_rules.rs`
+/// `a_download_passes_its_required_query_enum_in_docstrings`.
 fn example_opening(rel: &str, lines: &[&str], at: usize) -> Option<usize> {
     let markdown = DOCS_FILES.contains(&rel);
     (0..at).rev().find(|index| {
@@ -53,6 +55,8 @@ enum Prelude<'l> {
 /// Whether `ours` is `theirs` once the import names `only_omitted` picks are
 /// dropped. An import left with no name goes; where `with_blank` holds, so does
 /// the blank line parting it from the next group.
+/// Driven by `comparison_rules.rs`
+/// `an_import_the_omitted_arguments_alone_use_is_explained`.
 fn preludes_match(
     ours: &[&str],
     theirs: &[&str],

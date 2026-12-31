@@ -8,6 +8,8 @@ use super::{Pair, DOCS_FILES};
 
 /// The line rule: a Markdown line equal to crozier's once each such variant's
 /// `<Union>_None_` is spelled as the class the SDK defines.
+/// Driven by `comparison_rules.rs`
+/// `a_none_tagged_variant_is_named_as_the_package_defines_it`.
 pub(super) fn line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
     if !DOCS_FILES.contains(&pair.rel) || !fern.contains("_None_") {
         return false;

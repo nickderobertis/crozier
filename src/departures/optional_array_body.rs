@@ -141,6 +141,8 @@ pub(super) fn optional_array_body_signature(
 /// on one line is too long for one with crozier's optional annotation, so the
 /// formatter gives each argument its own (redkik's `oauth_login`). A signature
 /// Fern itself writes one argument a line is the line rule's.
+/// Driven by `comparison_rules.rs`
+/// `an_optional_bare_object_body_is_explained_where_its_type_wraps`.
 pub(super) fn typeless_object_body_signature(
     pair: &Pair<'_>,
 ) -> Result<Option<super::Region>, String> {

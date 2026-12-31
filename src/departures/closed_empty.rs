@@ -67,6 +67,8 @@ pub(super) fn any(pair: &Pair<'_>) -> bool {
 
 /// Whether `lines[at]`, a `<keyword>=…` argument line, belongs to a call or
 /// constructor whose `keyword` admits only `{}`.
+/// Driven by `comparison_rules.rs`
+/// `equal_looking_closed_empty_bodies_are_each_explained`.
 pub(super) fn admits(pair: &Pair<'_>, lines: &[&str], at: usize) -> bool {
     let depth = |line: &str| line.len() - line.trim_start().len();
     let Some((keyword, _)) = lines[at].trim_start().split_once('=') else {

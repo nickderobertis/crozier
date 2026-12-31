@@ -185,6 +185,8 @@ fn discarding_body(body: &str, raw: bool, asynchronous: bool, name: &str) -> Opt
 
 /// The region rule: in a client module, the head of one such method (its
 /// decorator, signature and docstring down to its return type), then its body.
+/// Driven by `comparison_rules.rs`
+/// `a_file_answered_under_a_status_range_is_streamed`.
 pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     let raw = match pair.rel.rsplit('/').next() {
         Some("client.py") => false,

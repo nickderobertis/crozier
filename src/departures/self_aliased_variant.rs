@@ -142,6 +142,8 @@ const LINE_WIDTH: usize = 120;
 /// `BaseChildReference_Material`), its arguments on one line of their own where
 /// they do, and one to a line otherwise (Komga's). Only the one layout the width
 /// decides is Fern's.
+/// Driven by `comparison_rules.rs`
+/// `a_self_aliased_variants_forward_references_are_explained_on_one_line`.
 fn forward_refs_call(wrapper: &str, names: &[&str]) -> Vec<String> {
     let arguments: Vec<String> = std::iter::once(wrapper.to_owned())
         .chain(names.iter().map(|name| format!("{name}={name}")))

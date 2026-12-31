@@ -4469,6 +4469,8 @@ fn closed_empty_object_example_region(pair: &Pair<'_>) -> Result<Option<Region>,
 /// its indent and keyword, and the line below.
 type EmptyObjectSite<'l> = (usize, usize, (&'l str, &'l str, &'l str, &'l str));
 
+/// Driven by `comparison_rules.rs`
+/// `equal_looking_closed_empty_bodies_are_each_explained`.
 fn empty_object_sites<'l>(lines: &[&'l str]) -> Vec<EmptyObjectSite<'l>> {
     (1..lines.len())
         .filter_map(|at| {
@@ -4518,6 +4520,8 @@ fn sole_closed_empty_object_block(pair: &Pair<'_>) -> Option<Region> {
 /// "value"},` where crozier's line is `<indent><keyword>={},`. The interface
 /// carries no line index, so every such line crozier alone writes must belong
 /// to an argument that admits only `{}`.
+/// Driven by `comparison_rules.rs`
+/// `equal_looking_closed_empty_bodies_are_each_explained`.
 fn closed_empty_object_example_line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
     if !keyword_argument(fern, &format!("{{{KEY_VALUE_PLACEHOLDER}}},"))
         .is_some_and(|(indent, keyword)| crozier == format!("{indent}{keyword}={{}},"))
@@ -6711,6 +6715,8 @@ fn unsatisfied_body_example_import_added(pair: &Pair<'_>, at: usize) -> bool {
 
 /// Whether `lines[at]` is an example's `import datetime` that only arguments
 /// [`unsatisfied_body_example_arguments`] adds use (`before_date`).
+/// Driven by `comparison_rules.rs`
+/// `an_added_dates_import_is_explained`.
 fn demanded_datetime_import(pair: &Pair<'_>, at: usize) -> bool {
     let lines = pair.crozier;
     if lines[at].trim() != "import datetime" {
@@ -7244,6 +7250,8 @@ fn repeated_credential_example_keyword(pair: &Pair<'_>) -> Result<Option<Region>
 
 /// The argument lines of every client constructor call (`client = <Class>(` to
 /// its `)`), in order.
+/// Driven by `comparison_rules.rs`
+/// `a_property_one_arm_demands_is_passed_to_its_own_model`.
 fn constructor_arguments(lines: &[&str]) -> Vec<std::ops::Range<usize>> {
     let depth = |line: &str| line.len() - line.trim_start().len();
     lines
@@ -7263,6 +7271,8 @@ fn constructor_arguments(lines: &[&str]) -> Vec<std::ops::Range<usize>> {
 /// also change: the first line of Fern's n-th constructor call that repeats a
 /// keyword, where crozier's n-th call is the same lines without the repeats
 /// (studylife's `push/client.py`, whose docstrings also gain `device_name=None`).
+/// Driven by `comparison_rules.rs`
+/// `a_repeated_credential_is_explained_beside_a_missing_none_argument`.
 fn repeated_credential_line(pair: &Pair<'_>) -> Option<Region> {
     let (theirs, ours) = (
         constructor_arguments(pair.fern),
@@ -8475,6 +8485,8 @@ fn declared_parameter_examples(
 }
 
 /// The example declared on the component a parameter's schema `$ref`s.
+/// Driven by `comparison_rules.rs`
+/// `a_text_answers_optional_queries_pass_their_components_examples`.
 fn referenced_schema_example<'s>(
     source: &'s crate::openapi::OpenApi,
     parameter: &crate::openapi::Parameter,
@@ -9060,6 +9072,8 @@ fn collapsed_anyof_property_description(pair: &Pair<'_>, fern: &str, crozier: &s
 /// description, beside crozier's with the property's `description=` in its
 /// `pydantic.Field(…)` and as the field's docstring (hupu's `content_type`).
 /// The region is the field, its docstring and the blank line after it.
+/// Driven by `comparison_rules.rs`
+/// `an_aliased_collapsed_property_keeps_its_description`.
 fn aliased_collapsed_anyof_description(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     const OPENS: &str = ": typing_extensions.Annotated[";
     let Some(source) = pair.context.source_document.as_ref() else {

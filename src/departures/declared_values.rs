@@ -1158,6 +1158,8 @@ fn kept_free_form_object_example(pair: &Pair<'_>) -> Option<super::Region> {
 }
 
 /// [`kept_arguments_call`] for `text-response-optional-query-examples`.
+/// Driven by `comparison_rules.rs`
+/// `a_text_answers_optional_queries_pass_their_components_examples`.
 pub(super) fn text_response_call(pair: &Pair<'_>) -> Result<Option<super::Region>, String> {
     Ok(kept_arguments_call(pair, &|pair, index| {
         pair.crozier
@@ -1722,6 +1724,8 @@ impl TimestampParameter<'_> {
 }
 
 /// Every parameter carrying an unquoted timestamp example, with it.
+/// Driven by `comparison_rules.rs`
+/// `an_unquoted_date_parameter_keeps_its_declared_date`.
 fn timestamp_parameters(source: &OpenApi) -> Vec<TimestampParameter<'_>> {
     source_operations(source)
         .flat_map(|(_, parameters)| parameters)
@@ -1939,6 +1943,8 @@ struct UnquotedProperty {
 /// type's `example` or named `examples` (Infobip's `createStatisticsReport`
 /// writes `start_date: 2017-01-01` unquoted beside `$ref:
 /// StatisticsReportSettings`).
+/// Driven by `comparison_rules.rs`
+/// `a_declared_timestamp_is_explained_wherever_the_document_gives_it`.
 fn unquoted_properties(
     source: &OpenApi,
     format: &str,
@@ -2094,6 +2100,8 @@ pub(super) fn declared_timestamp_property_example(
 // llmlint: ignore[changed_behavior_has_e2e] A rule-level boundary: its rejections need a reference tree Fern never writes, so its unit tests feed this rule the crafted input, parity.rs's a_difference_no_rule_explains_still_fails_beside_a_departure proves the comparison reports what a rule declines, and the registered corpus rows prove its acceptance through real SDK trees.
 /// The example an annotated component takes from an inline member of its `allOf`
 /// (shiftsnext's `UserId: allOf: [$ref StringId, {example: user1}]`).
+/// Driven by `comparison_rules.rs`
+/// `a_minimal_call_leaves_out_an_example_an_all_of_member_annotates`.
 fn annotated_member_example<'a>(source: &'a OpenApi, schema: &'a Schema) -> Option<&'a Value> {
     let members = resolve(source, schema).all_of.as_deref()?;
     members
