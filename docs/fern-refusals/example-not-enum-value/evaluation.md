@@ -1,5 +1,11 @@
 # example-not-enum-value: refuse
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+An error's example outside its enum is refused in both modes
+([`error-example`](error-example-probe.yml); `617d3880`), and one its enum lists
+generates ([`error-example-listed`](error-example-listed-control.yml)).
+
 ## Gap-ledger shape at Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, widened by one shape the certified-pair gap ledger

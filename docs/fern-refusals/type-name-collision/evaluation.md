@@ -1,5 +1,41 @@
 # type-name-collision
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+Two shapes are the document's fault, and crozier refuses each in both modes:
+
+- Two `operationId`s of one tag that name one request type
+  ([`operation-ids-of-one-name`](operation-ids-of-one-name-probe.yml);
+  Redocly's `deletePetBy"Id` and `delete\PetById`, `ba77a8ec` and `c071d2bd`).
+  Fern names one request type for both. crozier wrote one method over the other.
+  Names that stay apart generate
+  ([`operation-ids-of-distinct-names`](operation-ids-of-distinct-names-control.yml)).
+  In two tags Fern still refuses
+  ([`operation-ids-of-one-name-two-tags`](operation-ids-of-one-name-two-tags-probe.yml)),
+  but the document is sound and crozier writes two methods of two clients, so it
+  generates.
+- One `operationId`, which OpenAPI requires to be unique, in two tags, each
+  taking a path parameter beside a body, inline or referenced
+  ([`operation-id-in-two-tags-path-and-array-body`](operation-id-in-two-tags-path-and-array-body-probe.yml),
+  [`operation-id-in-two-tags-path-and-referenced-body`](operation-id-in-two-tags-path-and-referenced-body-probe.yml);
+  3GPP's `AmfContext3gpp`, `ded63f92`). Without the path parameter Fern names no
+  request type
+  ([`operation-id-in-two-tags-array-body`](operation-id-in-two-tags-array-body-control.yml),
+  [`operation-id-in-two-tags-referenced-body`](operation-id-in-two-tags-referenced-body-control.yml)).
+
+One shape is a limit of Fern's in a document that breaks OpenAPI. A tag's body or response that is an `allOf` of a component
+and an inline object restating one of its properties makes Fern lay
+the component out in the tag's file, declaring its inline enums and objects a
+second time ([`restated-parent-duplicate-operation-id`](restated-parent-duplicate-operation-id-probe.yml),
+[`restated-parent-foreign-path-parameter`](restated-parent-foreign-path-parameter-probe.yml),
+[`restated-parent-pathless-key`](restated-parent-pathless-key-probe.yml)). An
+inline object that only adds or requires properties extends the component
+([`extended-parent-duplicate-operation-id`](extended-parent-duplicate-operation-id-control.yml),
+[`required-parent-duplicate-operation-id`](required-parent-duplicate-operation-id-control.yml)).
+crozier points both uses at one type, so 17 sound documents with the shape are
+`fern-limitation` rows; `01787936`, `5258d869`, `8cc92147`, `343e9266` and
+`797ae6a0` break OpenAPI too and are refused.
+
 ## Widened for the downloaded specs (2026-12-29, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
 
 Fern declares each error an operation answers (`BadRequestError` for a 400)

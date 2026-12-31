@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info: {title: Identities, version: '1'}
+paths:
+  /identities:
+    get:
+      operationId: getIdentity
+      tags: [identities]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+components:
+  schemas:
+    Identity: {type: object, required: [identifier], properties: {id: {type: integer}, environment: {type: integer}, identifier: {type: string}}}
+    _Identity: {type: object, required: [identifier], properties: {id: {type: integer}, environment: {type: integer}, identifier: {type: string}}}
+  securitySchemes:
+    'Sync Key': {type: apiKey, in: header, name: X-Key}

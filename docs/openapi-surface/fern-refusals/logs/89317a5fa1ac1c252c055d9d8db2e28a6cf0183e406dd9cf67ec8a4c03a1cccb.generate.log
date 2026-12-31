@@ -1,0 +1,33 @@
+fern-refusals: Fern CLI 5.216.0, fernapi/fern-python-sdk 5.42.0
+Warnings for generators.yml:
+	Using "api.path" is deprecated. Please use "api.specs[].openapi" or "api.specs[].asyncapi" instead.
+[api]: Writing preview to <workspace>/preview
+[api]: python-sdk Started.
+[api]: python-sdk fernapi/fern-python-sdk Started.
+[api]: python-sdk __package__.yml -> types -> CmkV2ClusterApiVersion
+                  __package__.yml
+                  [error] CmkV2ClusterApiVersion is already declared in clustersCmkV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CmkV2ClusterKind
+                  __package__.yml
+                  [error] CmkV2ClusterKind is already declared in clustersCmkV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CmkV2ClusterListApiVersion
+                  __package__.yml
+                  [error] CmkV2ClusterListApiVersion is already declared in clustersCmkV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CmkV2ClusterListKind
+                  __package__.yml
+                  [error] CmkV2ClusterListKind is already declared in clustersCmkV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CmkV2ClusterListMetadata
+                  __package__.yml
+                  [error] CmkV2ClusterListMetadata is already declared in clustersCmkV2.yml
+                  
+[api]: python-sdk __package__.yml -> types -> CmkV2ClusterMetadata
+                  __package__.yml
+                  [error] CmkV2ClusterMetadata is already declared in clustersCmkV2.yml
+                  
+[api]: python-sdk Found 6 errors and 0 warnings in <n> seconds.
+[api]: python-sdk Failed.
+[api]: python-sdk fernapi/fern-python-sdk Failed.

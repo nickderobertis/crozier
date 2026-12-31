@@ -32,6 +32,15 @@ method and route, and the parameter, property, schema, enum value or scheme
 name, or its JSON pointer) and, for a strict-mode refusal, that `fern-strict`
 caused it.
 
+<a id="a-limit-of-ferns-in-a-document-that-breaks-openapi"></a>
+**A limit of Fern's in a document that breaks OpenAPI.** crozier refuses what
+Fern refuses, in both modes, unless the document is valid OpenAPI and only a
+limit of Fern's makes it fail. A shape only Fern cannot take therefore generates
+in a sound document (a `fern-limitation` disposition records each real one) and is
+refused, by the class of Fern's diagnostic, in one that also breaks a rule of
+OpenAPI. `src/document_refusals/unsound.rs` holds the shapes and the rules, and
+the refusal names both.
+
 **The files.**
 
 - [`classes.tsv`](classes.tsv) — one row per class, sorted by `class`:
@@ -181,8 +190,12 @@ Every document crozier's committed records name as refused, crashed on or
 falsely reported successful by Fern: the `DROPPED` rows of
 `tests/fixtures/CORPUS.md` whose reason names Fern (located by
 [`dropped-sources.tsv`](../openapi-surface/fern-refusals/dropped-sources.tsv)),
-and every `docs/openapi-surface/**/screens.jsonl` record whose `fern` verdict is
-`failed:` or `refused:`. Deduplicated by digest. A served APIs.guru document no
+every `docs/openapi-surface/**/screens.jsonl` record whose `fern` verdict is
+`failed:` or `refused:`, and every row of
+[`downloaded-specs.tsv`](../openapi-surface/fern-refusals/downloaded-specs.tsv), the
+downloaded specs Fern refuses and crozier generates. Fern ran on those as
+`fern generate` alone, which prints its check's diagnostics before it stops, so
+each one's committed generation log is its whole record (`fern_stage` `generate`). Deduplicated by digest. A served APIs.guru document no
 immutable commit holds is pinned by its recorded digest (`revision` is
 `sha256:<digest>`). `fern-docs-fai`'s row drops every revision of one document
 by a rule rather than a list, so the population carries the revision
@@ -279,6 +292,17 @@ refuses. Both keep Fern's logs under
   `generated.tsv` generate in crozier's strict mode too; `build` holds both
   halves. That document's `crozier_exit` and `crozier_files` were retaken after
   that rule: it generates 398 files in either mode.
+- **The 58 downloaded specs Fern refuses and crozier generated are settled**
+  (2026-12-30). 26 carry a fault of their own and are refused in both modes by a
+  class of Fern's diagnostic; each class's `evaluation.md` names its shapes. 32 are
+  valid OpenAPI that only Fern cannot take, and are `fern-limitation` rows: 17
+  restate a component in a tag's body or response
+  ([`type-name-collision`](type-name-collision/evaluation.md)), four hold two
+  components Fern names alike, and the other 11 are named one by one in
+  [the limitations ledger](../fern-limitations.md#new-limitations-at-the-certified-pair).
+  Two SDK evaluations failed at first: crozier now declares the class Confluent's
+  `cdx/v1` (`7bec3574`) lost, and refuses epilot's entity API (`6c1ef3c1`,
+  [`object-extends-non-object`](object-extends-non-object/evaluation.md)).
 - **Reducing the representatives narrowed eight rules in five classes.** Where crozier
   refused a document with a class Fern did not report, a representative was
   reduced until Fern's own classes were gone. In 25 of those documents Fern's

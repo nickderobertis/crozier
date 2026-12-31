@@ -14195,9 +14195,12 @@ class FinishedStateGateTests(unittest.TestCase):
         copies += [path.relative_to(REPO) for path in (REPO / "docs/fern-refusals").glob("*.tsv")]
         copies += [path.relative_to(REPO) for path in (REPO / surface / "fern-refusals/reductions").glob("*.log")]
         copies += [path.relative_to(REPO) for path in (REPO / surface / "fern-refusals/limitations").glob("*.json")]
+        with (REPO / "docs/fern-refusals/classes.tsv").open(encoding="utf-8") as handle:
+            table = csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
+            unevaluated = {row["class"] for row in table if row["status"] == "unevaluated"}
         with (REPO / "docs/fern-refusals/documents.tsv").open(encoding="utf-8") as handle:
             for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE):
-                if "object-query-type-unsupported" in row["classes"].split(","):
+                if unevaluated & set(row["classes"].split(",")):
                     copies.append(surface / "fern-refusals/crozier-logs" / f"{row['digest']}.strict.log")
         copies += [path.relative_to(REPO) for path in HANDWRITTEN.glob("*/evidence.toml")]
         # A hand-written co-occurrence witness is held to the tree its byte-match compares.

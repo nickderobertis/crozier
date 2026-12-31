@@ -1,5 +1,14 @@
 # list-default-not-array: refuse
 
+## Widened for the downloaded specs Fern refuses (2026-12-30, Fern CLI 5.216.0 / fern-python-sdk 5.42.0)
+
+A query parameter that is a list of lists takes only a list default: the string
+`[[1, 7]]` is refused, in both modes
+([`query-nested-array`](query-nested-array-probe.yml); Sinao's `groups`,
+`331129d3`). Written as a list it generates
+([`query-nested-array-list`](query-nested-array-list-control.yml)), and a query
+list of scalars still takes a scalar default ([`query-array`](query-array-control.yml)).
+
 ## At Fern CLI 5.216.0 / fern-python-sdk 5.42.0
 
 Decision: **refuse**, unchanged. The Fern goldens run 44880783817

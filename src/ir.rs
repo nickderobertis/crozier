@@ -822,7 +822,7 @@ impl HeaderType {
 /// promotes a transport-managed header (`User-Agent`, which the HTTP client sets
 /// itself), or an `Authorization` parameter already supplied by the selected auth
 /// scheme, even when it rides every operation.
-fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
+pub(crate) fn global_headers(doc: &OpenApi) -> Vec<GlobalHeader> {
     let mut total = 0usize;
     // wire name → (operations carrying it, required in every one so far, the
     // first declaration's Python type and string default), first-seen.
@@ -1082,7 +1082,7 @@ fn is_transport_managed_header(wire_name: &str) -> bool {
 /// ordinary arguments, and `promoted-framing-headers` shows the same seven kept
 /// off the client wrapper. A security scheme that happens to name one of these
 /// headers is a credential and keeps its constructor field.
-fn is_transport_managed_parameter(wire_name: &str) -> bool {
+pub(crate) fn is_transport_managed_parameter(wire_name: &str) -> bool {
     is_transport_managed_header(wire_name)
         || [
             "content-type",
@@ -3544,10 +3544,15 @@ pub fn build(doc: &OpenApi, config: &GenerateConfig) -> Ir {
     referenced.extend(twin_targets);
     for tag_type in &tag_types {
         match &tag_type.decl {
-            TypeDecl::Object(object) => object
-                .fields
-                .iter()
-                .for_each(|field| collect_named(&field.type_ref, &mut referenced)),
+            TypeDecl::Object(object) => {
+                object
+                    .fields
+                    .iter()
+                    .for_each(|field| collect_named(&field.type_ref, &mut referenced));
+                // The class statement imports each parent, so a body model a
+                // tag's response extends stays declared.
+                referenced.extend(object.bases.iter().cloned());
+            }
             TypeDecl::Alias(alias) => collect_named(&alias.target, &mut referenced),
             TypeDecl::DiscriminatedUnion(union) => union
                 .members

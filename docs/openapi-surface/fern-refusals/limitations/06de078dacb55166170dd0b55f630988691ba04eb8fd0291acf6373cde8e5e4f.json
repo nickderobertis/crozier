@@ -1,0 +1,318 @@
+{
+  "build": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/build-environment/bin/python",
+      "-m",
+      "build",
+      "--wheel",
+      "--no-isolation",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/strict_generation",
+      "--outdir",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/dist"
+    ],
+    "exit": 0,
+    "input_sha256": "22c627b7b2bb8880e81fa4c995b9f7cb5646cd4c7846c3212cf15bbab5518760",
+    "output": "Successfully built limitation_sdk-0.0.0-py3-none-any.whl\n* Getting build dependencies for wheel...\n* Building wheel...\n",
+    "output_sha256": "df380f2d0056918d9cd61fa4d1231ba7d31a42947d4b628febf6e3014d7adfba"
+  },
+  "crozier_binary_sha256": "d034d1eda1c949405647dc25b7b30732a40c91115ee7e7672928f579150d73f6",
+  "crozier_commit": "dd05366868705b2ff5040a4d9fcbac3e644eebdf",
+  "default_generation": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/crozier-v7",
+      "generate",
+      "python",
+      "--no-config",
+      "--spec",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f.yml",
+      "--output",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/default_generation",
+      "--package-name",
+      "limitation_sdk",
+      "--project-name",
+      "limitation-sdk"
+    ],
+    "exit": 0,
+    "input_sha256": "06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f",
+    "output": "generated 76 files into /home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/default_generation\n",
+    "output_sha256": "22c627b7b2bb8880e81fa4c995b9f7cb5646cd4c7846c3212cf15bbab5518760"
+  },
+  "document_sha256": "06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f",
+  "fern_cli": "5.216.0",
+  "fern_python_sdk": "5.42.0",
+  "imports": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment/bin/python",
+      "/home/whoop/.onevcs/workspaces/github.com-nickderobertis-crozier-df91302d473a/runs/s-bcc5755f1b05/worktree/tools/fern-refusals/sdk_evaluation_runtime.py",
+      "imports",
+      "limitation-sdk",
+      "limitation_sdk"
+    ],
+    "environment": {
+      "base_prefix": "/home/whoop/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu",
+      "configuration_sha256": "9dd204624451fe4a452271bd54effa0d08fff400ba4cd63e43062390b25bbac5",
+      "distributions": [
+        {
+          "name": "annotated-types",
+          "sha256": "97557b05a2ce2a5c407bb74b87c59553c3eeb2dd0c5dfe6023a4d8492e4f2a9c",
+          "version": "0.9.0"
+        },
+        {
+          "name": "anyio",
+          "sha256": "5f9a6d3f75901dcecc3522af28900ebe4ded5ee2de8954fd2f64c66e7f4064f0",
+          "version": "4.17.0"
+        },
+        {
+          "name": "certifi",
+          "sha256": "bfdfdba80affd089b4c340733e9a0a9c894a7057b2e66e88bda0b31238e9402a",
+          "version": "2026.11.20"
+        },
+        {
+          "name": "h11",
+          "sha256": "0755341036b33e335be060a3073af516964b4afc09bff086a0f9e198c51e376f",
+          "version": "0.16.0"
+        },
+        {
+          "name": "httpcore",
+          "sha256": "33945ca89cb9ce3b58231e26e1ee75172e7f135a55b99c7f84384d0eef3a3595",
+          "version": "1.0.9"
+        },
+        {
+          "name": "httpx",
+          "sha256": "0c2fbbecb13a367a680cf6dea190dbc6a66c2b6dae62bdaee1348b6a22d9350e",
+          "version": "0.29.0"
+        },
+        {
+          "name": "idna",
+          "sha256": "2e589e5cf865a547f56d21d383a5d53cbb53b11034e5c519c002e9b2216e2ccb",
+          "version": "3.22"
+        },
+        {
+          "name": "limitation-sdk",
+          "sha256": "834a7311250890f3e37db3bb1b1a241c8a796da9225da35c07a81db10b4185b0",
+          "version": "0.0.0"
+        },
+        {
+          "name": "pydantic",
+          "sha256": "05b6ae96130d8bc0a06cdc53718a3e5a7df42aa65a2b43f2f67f1d6469c8c32c",
+          "version": "2.14.1"
+        },
+        {
+          "name": "pydantic-core",
+          "sha256": "2aa56dc0997550b9504aee04c845b2966dce7029d87a578f9bdc3f463adcc626",
+          "version": "2.50.1"
+        },
+        {
+          "name": "typing-extensions",
+          "sha256": "432ee7fcce14cac2de1fd80e2e2d521a4e3029c56af8f248b3efd850c4929877",
+          "version": "4.16.0"
+        },
+        {
+          "name": "typing-inspection",
+          "sha256": "58ed0f9a375580b4328db0d4a9a10da76f91778424c852217591f8529b5464da",
+          "version": "0.4.5"
+        }
+      ],
+      "executable": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment/bin/python",
+      "executable_sha256": "241bf774a81580bb760adf960b48df7e6b23b1de026c9c912d4ca6be1a08241e",
+      "prefix": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment",
+      "python_version": "3.14.7 (main, Sep  1 2026, 14:18:09) [Clang 22.1.3 ]"
+    },
+    "environment_sha256": "3b7e05bb760eb47932eb4248f5240f813262941b0686aa001c7c447b433852f4",
+    "exit": 0,
+    "input_sha256": "834a7311250890f3e37db3bb1b1a241c8a796da9225da35c07a81db10b4185b0",
+    "modules": [
+      "limitation_sdk",
+      "limitation_sdk._default_clients",
+      "limitation_sdk.client",
+      "limitation_sdk.core",
+      "limitation_sdk.core.api_error",
+      "limitation_sdk.core.client_wrapper",
+      "limitation_sdk.core.datetime_utils",
+      "limitation_sdk.core.enum",
+      "limitation_sdk.core.file",
+      "limitation_sdk.core.force_multipart",
+      "limitation_sdk.core.http_client",
+      "limitation_sdk.core.http_response",
+      "limitation_sdk.core.http_sse",
+      "limitation_sdk.core.http_sse._api",
+      "limitation_sdk.core.http_sse._decoders",
+      "limitation_sdk.core.http_sse._exceptions",
+      "limitation_sdk.core.http_sse._models",
+      "limitation_sdk.core.jsonable_encoder",
+      "limitation_sdk.core.logging",
+      "limitation_sdk.core.parse_error",
+      "limitation_sdk.core.pydantic_utilities",
+      "limitation_sdk.core.query_encoder",
+      "limitation_sdk.core.remove_none_from_dict",
+      "limitation_sdk.core.request_options",
+      "limitation_sdk.core.serialization",
+      "limitation_sdk.environment",
+      "limitation_sdk.errors",
+      "limitation_sdk.errors.bad_request_error",
+      "limitation_sdk.errors.conflict_error",
+      "limitation_sdk.errors.forbidden_error",
+      "limitation_sdk.errors.internal_server_error",
+      "limitation_sdk.errors.not_found_error",
+      "limitation_sdk.errors.payment_required_error",
+      "limitation_sdk.errors.too_many_requests_error",
+      "limitation_sdk.errors.unauthorized_error",
+      "limitation_sdk.errors.unprocessable_entity_error",
+      "limitation_sdk.keys_byok_v1",
+      "limitation_sdk.keys_byok_v1.client",
+      "limitation_sdk.keys_byok_v1.raw_client",
+      "limitation_sdk.keys_byok_v1.types",
+      "limitation_sdk.keys_byok_v1.types.byok_v1key_update_metadata",
+      "limitation_sdk.keys_byok_v1.types.create_byok_v1key_response",
+      "limitation_sdk.keys_byok_v1.types.get_byok_v1key_response",
+      "limitation_sdk.keys_byok_v1.types.update_byok_v1key_response",
+      "limitation_sdk.types",
+      "limitation_sdk.types.byok_v1aws_key",
+      "limitation_sdk.types.byok_v1azure_key",
+      "limitation_sdk.types.byok_v1gcp_key",
+      "limitation_sdk.types.byok_v1key",
+      "limitation_sdk.types.byok_v1key_api_version",
+      "limitation_sdk.types.byok_v1key_key",
+      "limitation_sdk.types.byok_v1key_kind",
+      "limitation_sdk.types.byok_v1key_list",
+      "limitation_sdk.types.byok_v1key_list_api_version",
+      "limitation_sdk.types.byok_v1key_list_data_item",
+      "limitation_sdk.types.byok_v1key_list_kind",
+      "limitation_sdk.types.byok_v1key_list_metadata",
+      "limitation_sdk.types.byok_v1key_metadata",
+      "limitation_sdk.types.byok_v1key_validation",
+      "limitation_sdk.types.error",
+      "limitation_sdk.types.error_source",
+      "limitation_sdk.types.failure",
+      "limitation_sdk.types.list_meta",
+      "limitation_sdk.types.object_meta",
+      "limitation_sdk.types.object_reference",
+      "limitation_sdk.types.search_filter",
+      "limitation_sdk.version"
+    ],
+    "output": "{\"distribution_sha256\": \"834a7311250890f3e37db3bb1b1a241c8a796da9225da35c07a81db10b4185b0\", \"environment\": {\"base_prefix\": \"/home/whoop/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu\", \"configuration_sha256\": \"9dd204624451fe4a452271bd54effa0d08fff400ba4cd63e43062390b25bbac5\", \"distributions\": [{\"name\": \"annotated-types\", \"sha256\": \"97557b05a2ce2a5c407bb74b87c59553c3eeb2dd0c5dfe6023a4d8492e4f2a9c\", \"version\": \"0.9.0\"}, {\"name\": \"anyio\", \"sha256\": \"5f9a6d3f75901dcecc3522af28900ebe4ded5ee2de8954fd2f64c66e7f4064f0\", \"version\": \"4.17.0\"}, {\"name\": \"certifi\", \"sha256\": \"bfdfdba80affd089b4c340733e9a0a9c894a7057b2e66e88bda0b31238e9402a\", \"version\": \"2026.11.20\"}, {\"name\": \"h11\", \"sha256\": \"0755341036b33e335be060a3073af516964b4afc09bff086a0f9e198c51e376f\", \"version\": \"0.16.0\"}, {\"name\": \"httpcore\", \"sha256\": \"33945ca89cb9ce3b58231e26e1ee75172e7f135a55b99c7f84384d0eef3a3595\", \"version\": \"1.0.9\"}, {\"name\": \"httpx\", \"sha256\": \"0c2fbbecb13a367a680cf6dea190dbc6a66c2b6dae62bdaee1348b6a22d9350e\", \"version\": \"0.29.0\"}, {\"name\": \"idna\", \"sha256\": \"2e589e5cf865a547f56d21d383a5d53cbb53b11034e5c519c002e9b2216e2ccb\", \"version\": \"3.22\"}, {\"name\": \"limitation-sdk\", \"sha256\": \"834a7311250890f3e37db3bb1b1a241c8a796da9225da35c07a81db10b4185b0\", \"version\": \"0.0.0\"}, {\"name\": \"pydantic\", \"sha256\": \"05b6ae96130d8bc0a06cdc53718a3e5a7df42aa65a2b43f2f67f1d6469c8c32c\", \"version\": \"2.14.1\"}, {\"name\": \"pydantic-core\", \"sha256\": \"2aa56dc0997550b9504aee04c845b2966dce7029d87a578f9bdc3f463adcc626\", \"version\": \"2.50.1\"}, {\"name\": \"typing-extensions\", \"sha256\": \"432ee7fcce14cac2de1fd80e2e2d521a4e3029c56af8f248b3efd850c4929877\", \"version\": \"4.16.0\"}, {\"name\": \"typing-inspection\", \"sha256\": \"58ed0f9a375580b4328db0d4a9a10da76f91778424c852217591f8529b5464da\", \"version\": \"0.4.5\"}], \"executable\": \"/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment/bin/python\", \"executable_sha256\": \"241bf774a81580bb760adf960b48df7e6b23b1de026c9c912d4ca6be1a08241e\", \"prefix\": \"/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment\", \"python_version\": \"3.14.7 (main, Sep  1 2026, 14:18:09) [Clang 22.1.3 ]\"}, \"environment_sha256\": \"3b7e05bb760eb47932eb4248f5240f813262941b0686aa001c7c447b433852f4\", \"modules\": [\"limitation_sdk\", \"limitation_sdk._default_clients\", \"limitation_sdk.client\", \"limitation_sdk.core\", \"limitation_sdk.core.api_error\", \"limitation_sdk.core.client_wrapper\", \"limitation_sdk.core.datetime_utils\", \"limitation_sdk.core.enum\", \"limitation_sdk.core.file\", \"limitation_sdk.core.force_multipart\", \"limitation_sdk.core.http_client\", \"limitation_sdk.core.http_response\", \"limitation_sdk.core.http_sse\", \"limitation_sdk.core.http_sse._api\", \"limitation_sdk.core.http_sse._decoders\", \"limitation_sdk.core.http_sse._exceptions\", \"limitation_sdk.core.http_sse._models\", \"limitation_sdk.core.jsonable_encoder\", \"limitation_sdk.core.logging\", \"limitation_sdk.core.parse_error\", \"limitation_sdk.core.pydantic_utilities\", \"limitation_sdk.core.query_encoder\", \"limitation_sdk.core.remove_none_from_dict\", \"limitation_sdk.core.request_options\", \"limitation_sdk.core.serialization\", \"limitation_sdk.environment\", \"limitation_sdk.errors\", \"limitation_sdk.errors.bad_request_error\", \"limitation_sdk.errors.conflict_error\", \"limitation_sdk.errors.forbidden_error\", \"limitation_sdk.errors.internal_server_error\", \"limitation_sdk.errors.not_found_error\", \"limitation_sdk.errors.payment_required_error\", \"limitation_sdk.errors.too_many_requests_error\", \"limitation_sdk.errors.unauthorized_error\", \"limitation_sdk.errors.unprocessable_entity_error\", \"limitation_sdk.keys_byok_v1\", \"limitation_sdk.keys_byok_v1.client\", \"limitation_sdk.keys_byok_v1.raw_client\", \"limitation_sdk.keys_byok_v1.types\", \"limitation_sdk.keys_byok_v1.types.byok_v1key_update_metadata\", \"limitation_sdk.keys_byok_v1.types.create_byok_v1key_response\", \"limitation_sdk.keys_byok_v1.types.get_byok_v1key_response\", \"limitation_sdk.keys_byok_v1.types.update_byok_v1key_response\", \"limitation_sdk.types\", \"limitation_sdk.types.byok_v1aws_key\", \"limitation_sdk.types.byok_v1azure_key\", \"limitation_sdk.types.byok_v1gcp_key\", \"limitation_sdk.types.byok_v1key\", \"limitation_sdk.types.byok_v1key_api_version\", \"limitation_sdk.types.byok_v1key_key\", \"limitation_sdk.types.byok_v1key_kind\", \"limitation_sdk.types.byok_v1key_list\", \"limitation_sdk.types.byok_v1key_list_api_version\", \"limitation_sdk.types.byok_v1key_list_data_item\", \"limitation_sdk.types.byok_v1key_list_kind\", \"limitation_sdk.types.byok_v1key_list_metadata\", \"limitation_sdk.types.byok_v1key_metadata\", \"limitation_sdk.types.byok_v1key_validation\", \"limitation_sdk.types.error\", \"limitation_sdk.types.error_source\", \"limitation_sdk.types.failure\", \"limitation_sdk.types.list_meta\", \"limitation_sdk.types.object_meta\", \"limitation_sdk.types.object_reference\", \"limitation_sdk.types.search_filter\", \"limitation_sdk.version\"], \"modules_sha256\": \"bff00a64e0e9bdda107768f1cea7fe67f915e09ab6ec16f8a7cf97164e4878f6\"}\n",
+    "output_sha256": "bff00a64e0e9bdda107768f1cea7fe67f915e09ab6ec16f8a7cf97164e4878f6"
+  },
+  "installation": {
+    "command": [
+      "/home/whoop/.local/bin/uv",
+      "pip",
+      "install",
+      "--python",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment/bin/python",
+      "pydantic==2.14.1",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/dist/limitation_sdk-0.0.0-py3-none-any.whl"
+    ],
+    "environment": {
+      "base_prefix": "/home/whoop/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu",
+      "configuration_sha256": "9dd204624451fe4a452271bd54effa0d08fff400ba4cd63e43062390b25bbac5",
+      "distributions": [
+        {
+          "name": "annotated-types",
+          "sha256": "97557b05a2ce2a5c407bb74b87c59553c3eeb2dd0c5dfe6023a4d8492e4f2a9c",
+          "version": "0.9.0"
+        },
+        {
+          "name": "anyio",
+          "sha256": "5f9a6d3f75901dcecc3522af28900ebe4ded5ee2de8954fd2f64c66e7f4064f0",
+          "version": "4.17.0"
+        },
+        {
+          "name": "certifi",
+          "sha256": "bfdfdba80affd089b4c340733e9a0a9c894a7057b2e66e88bda0b31238e9402a",
+          "version": "2026.11.20"
+        },
+        {
+          "name": "h11",
+          "sha256": "0755341036b33e335be060a3073af516964b4afc09bff086a0f9e198c51e376f",
+          "version": "0.16.0"
+        },
+        {
+          "name": "httpcore",
+          "sha256": "33945ca89cb9ce3b58231e26e1ee75172e7f135a55b99c7f84384d0eef3a3595",
+          "version": "1.0.9"
+        },
+        {
+          "name": "httpx",
+          "sha256": "0c2fbbecb13a367a680cf6dea190dbc6a66c2b6dae62bdaee1348b6a22d9350e",
+          "version": "0.29.0"
+        },
+        {
+          "name": "idna",
+          "sha256": "2e589e5cf865a547f56d21d383a5d53cbb53b11034e5c519c002e9b2216e2ccb",
+          "version": "3.22"
+        },
+        {
+          "name": "limitation-sdk",
+          "sha256": "834a7311250890f3e37db3bb1b1a241c8a796da9225da35c07a81db10b4185b0",
+          "version": "0.0.0"
+        },
+        {
+          "name": "pydantic",
+          "sha256": "05b6ae96130d8bc0a06cdc53718a3e5a7df42aa65a2b43f2f67f1d6469c8c32c",
+          "version": "2.14.1"
+        },
+        {
+          "name": "pydantic-core",
+          "sha256": "2aa56dc0997550b9504aee04c845b2966dce7029d87a578f9bdc3f463adcc626",
+          "version": "2.50.1"
+        },
+        {
+          "name": "typing-extensions",
+          "sha256": "432ee7fcce14cac2de1fd80e2e2d521a4e3029c56af8f248b3efd850c4929877",
+          "version": "4.16.0"
+        },
+        {
+          "name": "typing-inspection",
+          "sha256": "58ed0f9a375580b4328db0d4a9a10da76f91778424c852217591f8529b5464da",
+          "version": "0.4.5"
+        }
+      ],
+      "executable": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment/bin/python",
+      "executable_sha256": "241bf774a81580bb760adf960b48df7e6b23b1de026c9c912d4ca6be1a08241e",
+      "prefix": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/runtime-environment",
+      "python_version": "3.14.7 (main, Sep  1 2026, 14:18:09) [Clang 22.1.3 ]"
+    },
+    "environment_sha256": "3b7e05bb760eb47932eb4248f5240f813262941b0686aa001c7c447b433852f4",
+    "exit": 0,
+    "input_sha256": "df380f2d0056918d9cd61fa4d1231ba7d31a42947d4b628febf6e3014d7adfba",
+    "output": "Using Python 3.14.7 environment at: runtime-environment\nResolved 12 packages in 85ms\nPrepared 1 package in 113ms\nInstalled 12 packages in 128ms\n + annotated-types==0.9.0\n + anyio==4.17.0\n + certifi==2026.11.20\n + h11==0.16.0\n + httpcore==1.0.9\n + httpx==0.29.0\n + idna==3.22\n + limitation-sdk==0.0.0 (from file:///home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/dist/limitation_sdk-0.0.0-py3-none-any.whl)\n + pydantic==2.14.1\n + pydantic-core==2.50.1\n + typing-extensions==4.16.0\n + typing-inspection==0.4.5\n",
+    "output_sha256": "834a7311250890f3e37db3bb1b1a241c8a796da9225da35c07a81db10b4185b0"
+  },
+  "package_name": "limitation_sdk",
+  "schema_version": 2,
+  "sdk_sha256": "22c627b7b2bb8880e81fa4c995b9f7cb5646cd4c7846c3212cf15bbab5518760",
+  "strict_generation": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/crozier-v7",
+      "generate",
+      "python",
+      "--no-config",
+      "--spec",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f.yml",
+      "--output",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/strict_generation",
+      "--package-name",
+      "limitation_sdk",
+      "--project-name",
+      "limitation-sdk",
+      "--fern-strict"
+    ],
+    "exit": 0,
+    "input_sha256": "06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f",
+    "output": "generated 76 files into /home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/strict_generation\n",
+    "output_sha256": "22c627b7b2bb8880e81fa4c995b9f7cb5646cd4c7846c3212cf15bbab5518760"
+  },
+  "validation": {
+    "command": [
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/evw/06de078d/build-environment/bin/python",
+      "-m",
+      "openapi_spec_validator",
+      "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f.yml"
+    ],
+    "exit": 0,
+    "input_sha256": "06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f",
+    "output": "/home/whoop/ai-orchestrator/runs/Crozier-goldens-for-every-new-feature-or-combination-in-the-downloaded-specs-2026-12-28/scratch/80924-31/docs58/06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f.yml: OK\n",
+    "output_sha256": "06de078dacb55166170dd0b55f630988691ba04eb8fd0291acf6373cde8e5e4f"
+  }
+}

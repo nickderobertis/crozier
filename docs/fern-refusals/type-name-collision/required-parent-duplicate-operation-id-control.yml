@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info: {title: Kilns, version: '1'}
+paths:
+  /kilns:
+    get:
+      operationId: listKilns
+      tags: [kilns]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [links]
+  /health:
+    get:
+      operationId: getHealth
+      tags: [system]
+      responses:
+        '204': {description: ok}
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [system]
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    Page:
+      type: object
+      required: [data, links]
+      properties:
+        data: {type: array, items: {type: string}}
+        links:
+          type: object
+          properties: {next: {type: string}}
