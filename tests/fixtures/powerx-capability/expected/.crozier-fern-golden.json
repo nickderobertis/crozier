@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "powerx-capability",
+  "corpus_spec_ref": "769cdca1d3a1f97f87e774f373c6cf3792380c46",
+  "corpus_spec_url": "https://raw.githubusercontent.com/ArtisanCloud/PowerX/769cdca1d3a1f97f87e774f373c6cf3792380c46/specs/002-title-unified-capability/contracts/capability-http-openapi.yaml"
+}

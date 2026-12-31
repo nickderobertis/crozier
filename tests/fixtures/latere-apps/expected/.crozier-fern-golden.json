@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "latere-apps",
+  "corpus_spec_ref": "db2c8a181e534af561dbb891f1b14ad705c17c7a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/latere-ai/sdk-go/db2c8a181e534af561dbb891f1b14ad705c17c7a/openapi/apps.json"
+}

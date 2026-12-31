@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "mem0-search",
+  "corpus_spec_ref": "838330d4012c2259353807aa3099af162f7dd3cf",
+  "corpus_spec_url": "https://raw.githubusercontent.com/AG2AI-Admin/FILEBOSS/838330d4012c2259353807aa3099af162f7dd3cf/PROJECT%20HEAD/sigma-file-manager-2/mem0/docs/openapi.json"
+}

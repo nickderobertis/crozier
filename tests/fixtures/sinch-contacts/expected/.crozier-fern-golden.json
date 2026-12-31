@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sinch-contacts",
+  "corpus_spec_ref": "d12b65910fa61615d76c7efc9ad629e153a03b48",
+  "corpus_spec_url": "https://raw.githubusercontent.com/sinch/devexp-assessment-2025/d12b65910fa61615d76c7efc9ad629e153a03b48/docs/openapi.yaml"
+}

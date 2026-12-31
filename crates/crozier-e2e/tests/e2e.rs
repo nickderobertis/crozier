@@ -11598,6 +11598,15 @@ const CORPORA: &[&Corpus] = &[
     &LOONFS,
     &HAPPY_HAMSTER,
     &SELDON_WRAPPER,
+    &SPEAKEASY_BLAH,
+    &MEM0_SEARCH,
+    &FROGLET,
+    &SINCH_CONTACTS,
+    &POWERX_CAPABILITY,
+    &CLAUDIUS_SDK,
+    &LATERE_APPS,
+    &MOJALOOP_CONNECTION_MANAGER,
+    &BALLERINA_PAYPAL_PAYMENTS,
 ];
 
 #[test]
@@ -38285,3 +38294,180 @@ sdk_env_full_schema!("e2e.rs";
     "it generates only a flat module tree, which no documented call can import":
     layout_resolves_flag_then_env_then_generator_then_shared_then_default,
 );
+
+/// `speakeasy-blah`: corpus row 7485. Speakeasy's SDK test API: a form property with an
+/// empty description, which keeps its documentation slot
+/// (`form-field-empty-description-slot`), and query arrays of dates and of date-times,
+/// which Fern serializes as one value and crozier sends item by item
+/// (`query-date-array-one-or-many-scalar-serializer`, the departure
+/// `date-array-query-serialization`).
+const SPEAKEASY_BLAH: Corpus = Corpus {
+    api: "speakeasy-blah",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn speakeasy_blah_matches_fern_output() {
+    assert_committed_corpus_matches(&SPEAKEASY_BLAH);
+}
+
+/// `mem0-search`: corpus row 7486. mem0's memory API: a body named by
+/// `x-codegen-request-body-name` over a component nothing else uses, which states its
+/// content type (`codegen-named-body-content-type-dropped-schema`).
+const MEM0_SEARCH: Corpus = Corpus {
+    api: "mem0-search",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mem0_search_matches_fern_output() {
+    assert_committed_corpus_matches(&MEM0_SEARCH);
+}
+
+/// `froglet`: corpus row 7487. Froglet's provider API: a component body whose example
+/// gives an array of strings `[]`, worked with the array's placeholder
+/// (`schema-example-empty-list-body-field`), beside an inline body whose `allOf` parent
+/// is a union (`inline-body-allof-ref-union-lends-branches`).
+const FROGLET: Corpus = Corpus {
+    api: "froglet",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn froglet_matches_fern_output() {
+    assert_committed_corpus_matches(&FROGLET);
+}
+
+/// `sinch-contacts`: corpus row 7488. Sinch's sample messaging API: a path parameter
+/// named as a property of a body component that is only an `allOf` of one `$ref`, which
+/// takes a trailing underscore (`alias-body-path-parameter-underscore`). The screen
+/// fetched the same bytes from Davillar/sinch, since deleted.
+const SINCH_CONTACTS: Corpus = Corpus {
+    api: "sinch-contacts",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn sinch_contacts_matches_fern_output() {
+    assert_committed_corpus_matches(&SINCH_CONTACTS);
+}
+
+/// `powerx-capability`: corpus row 7489. PowerX's capability registry: the same path
+/// parameter over an alias body, an array component beside it
+/// (`alias-body-path-parameter-underscore`).
+const POWERX_CAPABILITY: Corpus = Corpus {
+    api: "powerx-capability",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn powerx_capability_matches_fern_output() {
+    assert_committed_corpus_matches(&POWERX_CAPABILITY);
+}
+
+/// `claudius-sdk`: corpus row 7490. Claudius' agent server: a response that maps names to
+/// arrays of an inline object, whose item is a model of its own
+/// (`response-map-of-inline-object-array-value`).
+const CLAUDIUS_SDK: Corpus = Corpus {
+    api: "claudius-sdk",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn claudius_sdk_matches_fern_output() {
+    assert_committed_corpus_matches(&CLAUDIUS_SDK);
+}
+
+/// `latere-apps`: corpus row 7491. Latere's apps API: an optional JSON body over a
+/// described and exampled component nothing else uses, which states its content type
+/// (`dropped-body-schema-example-keeps-content-type`).
+const LATERE_APPS: Corpus = Corpus {
+    api: "latere-apps",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn latere_apps_matches_fern_output() {
+    assert_committed_corpus_matches(&LATERE_APPS);
+}
+
+/// `mojaloop-connection-manager`: corpus row 7492. Mojaloop's connection manager: a body
+/// component that is a `$ref` to an annotated alias, whose method takes the fields of the
+/// model the chain ends at (`body-ref-to-annotated-alias-component`).
+const MOJALOOP_CONNECTION_MANAGER: Corpus = Corpus {
+    api: "mojaloop-connection-manager",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn mojaloop_connection_manager_matches_fern_output() {
+    assert_committed_corpus_matches(&MOJALOOP_CONNECTION_MANAGER);
+}
+
+/// `ballerina-paypal-payments`: corpus row 7493. PayPal's payments API as Ballerina's
+/// connector flattens it: a body whose two `allOf` parents both declare a property, which
+/// the worked call passes where the second declares it
+/// (`second-ref-parent-places-restated-property`).
+const BALLERINA_PAYPAL_PAYMENTS: Corpus = Corpus {
+    api: "ballerina-paypal-payments",
+    package_name: "fern",
+    project_name: "default_package_name",
+    audiences: &[],
+    audience_strict: false,
+    client_class_name: None,
+    extra_fields: None,
+    unmatched: &[],
+};
+
+#[test]
+fn ballerina_paypal_payments_matches_fern_output() {
+    assert_committed_corpus_matches(&BALLERINA_PAYPAL_PAYMENTS);
+}
