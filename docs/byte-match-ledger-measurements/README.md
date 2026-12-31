@@ -2863,3 +2863,27 @@ the task that owns it. Five of the matching specs are goldens, corpus rows 7465 
 sixth, `7d563b9a8294`, is not one: its only grant limits what a copy may be used for,
 which [`docs/corpus-licensing.md`](../corpus-licensing.md) refuses, so only its hash, its
 source and its two results are recorded here.
+
+## Call details of the downloaded specs (2026-12-30)
+
+The downloaded-spec screen of 2026-12-28 attributed 29 causes to what surrounds a request
+body: its content type, its form parts, the names its fields share with the path and the
+query, and the values its worked call passes. crozier follows the pair on 28 of them, and
+departs on `query-date-array-one-or-many-scalar-serializer`
+([`date-array-query-serialization`](../departures/evidence/date-array-query-serialization.md)).
+Each row of [`causes.tsv`](causes.tsv) names the function that holds the rule and the test
+or golden that holds it. Two are known Fern bugs, matched for now
+([`docs/matching.md`](../matching.md)): `followed-bare-required-member-in-body` and
+`multipart-list-of-binary-component`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 57 comparisons of the 29 specs that show one
+of them: both enum modes, and `python-enums` alone for `d89d1fee8bb1`, whose only stored tree
+that is. Each was compared with its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 24 | 12 in both modes |
+| `differs` | 33 | 16 in both modes, and `d89d1fee8bb1` in `python-enums` |
+
+No remaining difference comes from one of the 29 causes: `detail` names each cause left and
+the task that owns it. Nine of the matching specs are goldens, corpus rows 7485 to 7493.

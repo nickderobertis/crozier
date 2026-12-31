@@ -1,7 +1,8 @@
 # A date array in the query is serialized as if it were one date
 
 `query-param` of speakeasy-sdks/blah's `openapi.json` takes `dates`, an array of
-`format: date` strings, and `datetimes`, an array of `format: date-time` strings.
+`format: date` strings, and `datetimes`, an array of `format: date-time` strings (ledger row
+`output:23addb229c4a/query-date-array-one-or-many-scalar-serializer`).
 
 ## The pair
 

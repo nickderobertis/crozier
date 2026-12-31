@@ -2471,6 +2471,30 @@ these exceptions: a string enum's own example is unread, though its media type's
 is read; an empty object is no example; and Fern's importer builds no example for
 an operation answering text or a file, so none of these is read there.
 
+<a id="followed-bare-required-members"></a>
+**Bodies whose bare `required` member is followed (a known Fern bug crozier
+matches).** A body `allOf` member that is only `{required: [...]}` makes the
+named arguments required when it is the last one, and nothing when a member
+listed after it declares properties or is a `$ref`. shiftsnext's
+`ShiftExchangePut` (`docs/byte-match-ledger-measurements/causes.tsv`,
+`followed-bare-required-member-in-body`) lists `{required: [approveds]}` ahead
+of the member declaring `approveds`, and the pair's method takes `approveds:
+Optional[Approveds] = OMIT`, so a call can leave out what the document requires.
+The type layer reads such a member the same way (`trailing_required_view`), so
+correcting it would move every model that composes one.
+
+<a id="multipart-lists-of-a-binary-component"></a>
+**Multipart lists of a binary component (a known Fern bug crozier matches).** A
+part whose `$ref` names an array of a `format: binary` component is typed as
+that alias, a list of `bytes`, which the pair counts as a list of form
+primitives: `files` goes into `data=` through `jsonable_encoder`. The runtime
+writes each `bytes` as base64 text, so the server receives one text field per
+file, with no filename, where the document declares files (ScriptBee's
+`IFormFileCollection`, `multipart-list-of-binary-component` in the same record).
+An inline array of `format: binary` strings is `core.File` and is sent in
+`files=`. Sending the component's files would take another argument type than the
+alias the pair generates.
+
 **A `multipart/mixed` body whose schema is a string (a known Fern bug crozier
 matches).** SAP's `MasterDataService` posts an OData batch to `/$batch` as
 `multipart/mixed` with `{type: string}`. A multipart body is sent as the form of
