@@ -38406,6 +38406,17 @@ sdk_env_full_schema!("e2e.rs";
     latere_apps_matches_fern_output,
     mojaloop_connection_manager_matches_fern_output,
     ballerina_paypal_payments_matches_fern_output,
+    ballerina_microsoft_teams_matches_fern_output,
+    gatcha_games_admin_matches_fern_output,
+    konfig_redkik_matches_fern_output,
+    tutur3u_platform_matches_fern_output,
+    wso2_devportal_matches_fern_output,
+    sundsvall_caremanagement_matches_fern_output,
+    prl_harvester_matches_fern_output,
+    billingo_python_matches_fern_output,
+    veriworkly_matches_fern_output,
+    sundsvall_billing_data_collector_matches_fern_output,
+    apideck_file_storage_10_matches_fern_output,
     ;
     "the SDK it generates documents no call that sends a request":
     a_path_parameter_object_with_a_model_field_documents_no_example_at_all,
