@@ -10425,7 +10425,7 @@ impl<'a> ExampleCtx<'a> {
             // Any JSON kind is an example of an unknown: FlexMeasures' `values`
             // is a list of numbers and its `attributes` a string
             // (`spec_pool_example_values.rs`
-            // `an_untyped_property_passes_its_whole_example`).
+            // `an_untyped_property_passes_its_example_less_empty_values`).
             let value = parse_example_value(example)?;
             // A `null` member is no argument: Primula Tracker's student update
             // declares `{transition_date: …, transition_room_override_id: null}`

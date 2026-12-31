@@ -9,7 +9,6 @@ use std::path::Path;
 
 use super::crozier;
 
-/// Generate `document` in both enum modes and hand each output root to `check`.
 fn in_both_modes(document: &str, check: impl Fn(&Path)) {
     let spec = super::repo_root()
         .join("tests/support/spec_pool_example_values")
@@ -34,7 +33,6 @@ fn read(root: &Path, rel: &str) -> String {
     std::fs::read_to_string(root.join(rel)).unwrap_or_else(|error| panic!("{rel}: {error}"))
 }
 
-/// Assert `calls` appears in the text `whole` of `file`.
 #[track_caller]
 fn assert_holds(file: &str, whole: &str, call: &str) {
     assert!(whole.contains(call), "{file} lacks\n{call}\nin\n{whole}");
@@ -297,9 +295,9 @@ fn an_empty_list_in_a_map_takes_the_propertys_name() {
 /// Causes `untyped-field-example-with-boolean-dropped` (`schema`, whose example holds
 /// `false`) and `untyped-value-example-not-an-object` (`values`, a list, `attributes`, a
 /// string, and `channels`, whose `null` and empty list are dropped): an untyped property
-/// passes the example it declares, whatever its JSON kind.
+/// passes the example it declares, whatever its JSON kind, less nulls and empty lists.
 #[test]
-fn an_untyped_property_passes_its_whole_example() {
+fn an_untyped_property_passes_its_example_less_empty_values() {
     in_both_modes("values.yml", |out| {
         assert_calls(
             out,
