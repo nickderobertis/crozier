@@ -635,6 +635,8 @@ mod spec_pool_cortexware;
 /// calls, over one small document.
 #[path = "e2e/spec_pool_example_calls.rs"]
 mod spec_pool_example_calls;
+#[path = "e2e/spec_pool_example_values.rs"]
+mod spec_pool_example_values;
 /// The `names-imports-docs` group of the downloaded specs' Fern screen: the causes
 /// no golden registered here holds, over small documents.
 #[path = "e2e/spec_pool_names_imports_docs.rs"]
