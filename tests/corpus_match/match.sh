@@ -212,6 +212,11 @@ inventory=(
   intellifi_brain_matches_fern_output
   mysftpgo_matches_fern_output
   ecn_viewer_matches_fern_output
+  hookdeck_outpost_previous_matches_fern_output
+  sundsvall_contactsettings_matches_fern_output
+  aptos_dev_api_matches_fern_output
+  konfig_factorial_matches_fern_output
+  paybox_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output

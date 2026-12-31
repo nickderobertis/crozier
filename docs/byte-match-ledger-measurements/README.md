@@ -26,7 +26,9 @@ current classification of every cause recorded by then. The rows of 29 downloade
 specs came after it
 ([2026-12-29](#names-imports-and-docstrings-of-the-downloaded-specs-2026-12-29)),
 then those of 21 more
-([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)).
+([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)),
+and those of the 25 whose worked calls differed
+([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -2679,6 +2681,66 @@ refused it as `generator-lint-failure`.
 
 **Registered goldens.** `0afb563ce365`, `5c8ae19740fd`, `606b061fc2bc`, `af510721179c` and
 `ea0843a3f46e` are corpus rows 7505 to 7509.
+
+## Worked example calls of the downloaded specs (2026-12-30)
+
+25 of the downloaded specs that Fern accepts showed one of 23 causes in the worked calls of
+docstrings, `README.md` and `reference.md`. crozier follows the pair on the worked call of each but
+one: `form-required-nullable-none` extends the departure
+[`docstring-required-nullable-none`](../departures/evidence/docstring-required-nullable-none.md)
+to form bodies. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming
+the function that holds the rule and the golden or test that holds the fix. Two of the causes
+belong to other tasks, which left their worked call to this one:
+`multipart-mixed-body-and-response` and `inheritance-union-self-aliased-variant`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 52 comparisons of these specs and `5180900048ee`, both
+enum modes of each, re-taken once the tasks before this one had landed on the same tree. No Fern
+ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 20 | 10 |
+| `differs` | 30 | 15 |
+| `crozier-refuses` | 2 | 1 |
+
+- **`differs`**: no remaining difference comes from one of the 23 causes. `detail` names the
+  causes that do remain and the task of the same plan that owns each.
+- **`crozier-refuses`**: `e5477342e0d2`, for the reason and the owner
+  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) names. Compared through a copy whose form
+  properties are renamed, 2 files differ, neither from these causes. Its `pair_tree` reads
+  `spec-pool archive (fern-trees-2026-12-28)`, because the message comes from ruff, which
+  `just recorded-comparisons` does not compare.
+- **`5180900048ee`** was listed for `required-nullable-enum-example-none` by the search that grouped the
+  differences, but it has no required nullable property and its stored trees pass no `None`. It has no
+  row for that cause.
+
+**A known Fern bug matched.** The pair types a numeric `const` that declares no `type` as `str`
+(`bfe837d92b21`: `version: {const: 1}`), so no call its signature admits satisfies the schema. crozier
+matches the type and now the call, `version="version"`, and the ledger row reads `residual-ruled`
+(user ruling u1).
+
+**One Fern run (2026-12-30).** The pair was run once, in `python-enums`, on a small document of these
+shapes and their neighbours; the ones it settled are in `tests/support/spec_pool_example_calls/calls.yml`.
+It showed that a multipart upload answering text or a file has no worked call whatever its parts: an
+array of integers, declaring `application/octet-stream`, `image/png` or nothing; a string; or a lone
+title. It also showed three neighbours of the causes, which crozier now follows: the fallback passes
+`None` for a required nullable field of a union's variant in `reference.md` (in the docstring the pair
+leaves it out, and crozier passes it by the same departure); an optional header beside a required object
+query parameter is left out though it declares an example; and so is an optional array whose integer
+item declares a string.
+
+**A second (2026-12-30)**, on three `multipart/mixed` batches whose schema is a string, settled why
+`fbb9c3dc4e8a` has no worked call: its answer streams. Answering JSON or nothing, the pair works the
+call, though the request example is the batch's text.
+
+**Four more (2026-12-30)** settled why `e75ccb5595a3`, a multipart upload answering `image/png`, has a
+worked call where the other uploads answering a file or text have none: its operation declares
+`x-codeSamples`. Of 79 operations in the first three, none of which declares samples, the pair works
+no call; they vary the declared errors and their bodies, the request and response examples, the
+document's authentication, and the media types beside the answer's. In the fourth, an upload with
+samples is worked and its twin without them is not, for a form that names its parts, one that is a
+union and a `multipart/mixed` string, answering a file or text, with or without a declared error, under
+`x-codeSamples` or `x-code-samples`.
 
 ## Rebuilding the request-validation sweep
 

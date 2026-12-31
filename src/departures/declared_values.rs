@@ -2209,7 +2209,7 @@ pub(super) fn optional_raw_body_example_argument(
         return Ok(None);
     };
     let optional_raw = source_operations(source).any(|(operation, _)| {
-        operation.x_code_samples.is_some()
+        operation.has_code_samples()
             && operation.request_body.as_ref().is_some_and(|body| {
                 body.required != Some(true)
                     && body

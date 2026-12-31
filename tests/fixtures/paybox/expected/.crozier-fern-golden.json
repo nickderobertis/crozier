@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "paybox",
+  "corpus_spec_ref": "86764797250394654c6748ccbcda554d38c31326",
+  "corpus_spec_url": "https://raw.githubusercontent.com/shawakash/payBox/86764797250394654c6748ccbcda554d38c31326/openapi/src/swagger/swagger.yaml"
+}

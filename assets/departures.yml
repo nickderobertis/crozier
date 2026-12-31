@@ -696,7 +696,9 @@
   trigger: >-
     A request body property its schema both requires and makes nullable
     (nullable, a type list naming null, or a null alternative), which the
-    generated signature types optional and the worked example gives no value:
+    generated signature types optional and the worked example gives no value,
+    in a JSON or a form body, under its own argument name or the one it takes
+    beside a parameter of the same name (submit_error_page_request_name):
     each client.py docstring call of its operation.
   fern: >-
     The docstring call leaves the argument out, so the body it sends lacks a

@@ -1877,6 +1877,27 @@ fn titled_or_described(schema: &Schema) -> bool {
             .is_some_and(|title| !title.trim().is_empty())
 }
 
+/// Whether Fern's importer builds an operation's worked example. Where it does
+/// not, its IR's fallback generator writes the example instead (two-item lists,
+/// sized string samples); see `fern_imports_no_endpoint_example`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImporterExample {
+    /// The importer builds it.
+    Built,
+    /// The fallback writes it.
+    Missing,
+    /// The fallback writes it, because the operation requires an object query
+    /// parameter (`requires_object_query`): no sibling's example is read.
+    MissingForObjectQuery,
+}
+
+impl ImporterExample {
+    /// Whether the fallback writes the example.
+    pub fn is_missing(self) -> bool {
+        self != Self::Built
+    }
+}
+
 /// One API operation, resolved into the shape the raw client needs.
 #[derive(Debug)]
 pub struct Endpoint {
@@ -1913,8 +1934,8 @@ pub struct Endpoint {
     /// Whether OpenAPI marks the operation's request body as required.
     pub request_body_required: bool,
     /// Whether the operation declares `x-codeSamples`, which gives an optional
-    /// raw byte body its worked call.
-    pub raw_body_has_code_samples: bool,
+    /// raw byte body, or an upload answering a file or text, its worked call.
+    pub has_code_samples: bool,
     /// Whether the operation also offers a `multipart/related` request encoding.
     pub request_body_has_multipart_related: bool,
     /// Whether the operation requires a JSON request body whose schema is
@@ -2087,10 +2108,8 @@ pub struct Endpoint {
     /// Whether the success response is a binary download (`format: binary`).
     /// Fern emits these as context-managed byte streams instead of buffering.
     pub binary_response: bool,
-    /// Whether Fern's importer builds no worked example for this operation, so
-    /// its IR's fallback generator writes it instead (two-item lists, sized
-    /// string samples); see `fern_imports_no_endpoint_example`.
-    pub importer_example_missing: bool,
+    /// Whether Fern's importer builds this operation's worked example.
+    pub importer_example: ImporterExample,
     /// Whether the body's worked example is the request of a declared
     /// `x-crozier-examples`/`x-fern-examples` entry, whose union members Fern
     /// builds from the values it gives (see
@@ -2140,6 +2159,9 @@ pub struct PathParam {
     pub wire_name: String,
     /// The Python parameter identifier.
     pub py_name: String,
+    /// The name Fern's importer gave a parameter whose own a query parameter, a
+    /// header or a body property claims (`pathPathParam`).
+    pub importer_name: Option<String>,
     /// The parameter's type.
     pub type_ref: TypeRef,
     /// Whether the parameter declares `required: true`, which orders it ahead
@@ -4785,6 +4807,7 @@ fn build_endpoint(
                 constraints: crate::example_values::ValueConstraints::of_parameter(p, doc),
                 wire_name: p.name.clone(),
                 py_name: naming::path_param_name(p.sdk_name()),
+                importer_name: None,
                 // A path value that reaches nothing but scalars is interpolated as
                 // text, the same guard the query arm applies. A string enum a `$ref`
                 // names is one of them: it is a plain `str` value, with no field
@@ -4889,6 +4912,7 @@ fn build_endpoint(
             constraints: None,
             wire_name: name.to_string(),
             py_name: naming::field_name(name),
+            importer_name: None,
             type_ref: TypeRef::Primitive(Prim::Str),
             docstring: None,
             example: None,
@@ -6196,7 +6220,7 @@ fn build_endpoint(
         header_order,
         constant_headers,
         request_body,
-        raw_body_has_code_samples: op.x_code_samples.is_some(),
+        has_code_samples: op.has_code_samples(),
         request_body_required: op
             .request_body
             .as_ref()
@@ -6521,7 +6545,13 @@ fn build_endpoint(
         stream_protocol,
         text_response: has_text_response(op),
         binary_response: is_binary_response(doc, op),
-        importer_example_missing: fern_imports_no_endpoint_example(doc, op),
+        importer_example: if requires_object_query(doc, op) {
+            ImporterExample::MissingForObjectQuery
+        } else if fern_imports_no_endpoint_example(doc, op) {
+            ImporterExample::Missing
+        } else {
+            ImporterExample::Built
+        },
         declared_request_example: op.declared_request_example().is_some(),
         binary_schema_response: has_binary_schema_response(doc, op),
         wildcard_binary_response: has_wildcard_binary_response(op),
@@ -6802,8 +6832,37 @@ fn array_item_example<'a>(
             })
         })
         .and_then(|item| {
-            alias_chain_example(&doc.components.schemas, item).or_else(|| schema_example(item))
+            alias_chain_example(&doc.components.schemas, item)
+                .or_else(|| schema_example(item))
+                .filter(|example| !contradicts_scalar_item(&doc.components.schemas, item, example))
         })
+}
+
+/// Whether `example` is not of the scalar type `item` declares, which makes it
+/// no example of an array parameter's item: aptos' `Address` strings declare an
+/// unquoted `0x…`, which YAML reads as a number, and the certified pair passes
+/// `user=["user"]`; Factorial's `items: {type: integer, example: [5]}` leaves
+/// the optional argument out.
+fn contradicts_scalar_item(
+    schemas: &IndexMap<String, Schema>,
+    item: &Schema,
+    example: &serde_json::Value,
+) -> bool {
+    let mut item = item;
+    for _ in 0..8 {
+        let Some(next) = annotated_sole_all_of_ref(item)
+            .and_then(|reference| resolve_ref_from_schemas(schemas, reference))
+        else {
+            break;
+        };
+        item = next;
+    }
+    match item.ty.as_ref().and_then(TypeField::primary) {
+        Some("string") => !example.is_string(),
+        Some("integer" | "number") => !example.is_number(),
+        Some("boolean") => !example.is_boolean(),
+        _ => false,
+    }
 }
 
 /// Whether an array parameter's own (or referenced) schema declares a whole
@@ -13963,6 +14022,7 @@ fn rename_claimed_path_params(
             ordinal += 1;
         }
         param.py_name = naming::field_name(&renamed);
+        param.importer_name = Some(renamed);
     }
 }
 
@@ -21176,7 +21236,11 @@ impl Builder<'_> {
                     field.inherited_from_flattened_parent = true;
                 }
                 fields.extend(inherited);
-                flattened_example_orders(schemas, schema, &mut fields);
+                // A model still extending a base keeps its own order unless its
+                // inline member comes before every parent it names.
+                if bases.is_empty() || parents_follow_the_inline_member(schema) {
+                    flattened_example_orders(schemas, schema, &mut fields);
+                }
             }
         }
         // Lowering a base's fields to compare them can hoist an enum no field
@@ -26757,6 +26821,18 @@ fn flattened_example_orders(
     for field in fields {
         field.flattened_example_order = declared.iter().position(|name| *name == field.wire_name);
     }
+}
+
+/// Whether `schema` is an `allOf` whose inline members all come before its
+/// `$ref`s, as Kibana's `DocumentEntryUpdateFields` writes its own fields ahead
+/// of `$ref DocumentEntryCreateFields`.
+fn parents_follow_the_inline_member(schema: &Schema) -> bool {
+    let members = schema.all_of.as_deref().unwrap_or_default();
+    let first_parent = members.iter().position(|member| member.reference.is_some());
+    let last_inline = members
+        .iter()
+        .rposition(|member| member.reference.is_none());
+    matches!((last_inline, first_parent), (Some(inline), Some(parent)) if inline < parent)
 }
 
 /// The properties only the inline members of `schema` declare, in order, where
@@ -44072,5 +44148,61 @@ mod tagged_union_inheritance_tests {
             {"type": "object", "properties": {"data": {"type": "string"}}},
             {"oneOf": [reference("OffsetPage"), reference("CursorPage")]}]})))
         .is_none());
+    }
+}
+
+#[cfg(test)]
+mod array_item_example_tests {
+    use super::*;
+
+    /// `array-example-for-scalar-array-item` and `number-example-for-string-array-item`: an
+    /// item's example of another kind than the scalar it declares, itself or through the
+    /// component its sole `allOf` names, is no example.
+    #[test]
+    fn an_item_example_must_be_of_the_scalar_the_item_declares() {
+        let schema = |value: serde_json::Value| -> Schema {
+            serde_json::from_value(value).expect("the schema reads")
+        };
+        let mut schemas = IndexMap::new();
+        schemas.insert(
+            "Address".to_string(),
+            schema(serde_json::json!({"type": "string"})),
+        );
+        let wrapped = serde_json::json!({"allOf": [{"$ref": "#/components/schemas/Address"}]});
+        let looped = serde_json::json!({"allOf": [{"$ref": "#/components/schemas/Loop"}]});
+        schemas.insert("Loop".to_string(), schema(looped.clone()));
+        for (item, kept, dropped) in [
+            (
+                serde_json::json!({"type": "string"}),
+                serde_json::json!("a"),
+                serde_json::json!(1),
+            ),
+            (
+                serde_json::json!({"type": "integer"}),
+                serde_json::json!(5),
+                serde_json::json!([5]),
+            ),
+            (
+                serde_json::json!({"type": "boolean"}),
+                serde_json::json!(true),
+                serde_json::json!("true"),
+            ),
+            (wrapped, serde_json::json!("0xdd"), serde_json::json!(221)),
+        ] {
+            let item = schema(item);
+            assert!(!contradicts_scalar_item(&schemas, &item, &kept), "{kept}");
+            assert!(
+                contradicts_scalar_item(&schemas, &item, &dropped),
+                "{dropped}"
+            );
+        }
+        // An item of no scalar type, or one that only names itself, contradicts nothing.
+        for item in [serde_json::json!({"type": "object"}), looped] {
+            assert!(!contradicts_scalar_item(
+                &schemas,
+                &schema(item),
+                &serde_json::json!(1)
+            ));
+        }
     }
 }

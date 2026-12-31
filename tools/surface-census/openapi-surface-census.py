@@ -96,6 +96,8 @@ _NULL = {"", "~", "null", "Null", "NULL"}
 _TRUE = {"true", "True", "TRUE"}
 _FALSE = {"false", "False", "FALSE"}
 _INT = re.compile(r"[-+]?[0-9]+$")
+# YAML's hexadecimal integer (`0xdd`), which Fern's and crozier's parsers read.
+_HEX = re.compile(r"0x[0-9a-fA-F]+$")
 _FLOAT = re.compile(r"[-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.[0-9]*)(?:[eE][-+]?[0-9]+)?$")
 _EXP = re.compile(r"[-+]?[0-9]+[eE][-+]?[0-9]+$")
 # A block-mapping key ends at the first ':' that is followed by a space or the
@@ -760,6 +762,8 @@ class _YamlReader:
             return False
         if _INT.match(text):
             return int(text)
+        if _HEX.match(text):
+            return int(text, 16)
         if _FLOAT.match(text) or _EXP.match(text):
             return float(text)
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}.*)?", text):

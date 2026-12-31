@@ -1,0 +1,10 @@
+
+
+import typing
+
+from .get_attempt_metrics_request_filters_status_one_item import GetAttemptMetricsRequestFiltersStatusOneItem
+from .get_attempt_metrics_request_filters_status_zero import GetAttemptMetricsRequestFiltersStatusZero
+
+GetAttemptMetricsRequestFiltersStatus = typing.Union[
+    GetAttemptMetricsRequestFiltersStatusZero, typing.List[GetAttemptMetricsRequestFiltersStatusOneItem]
+]
