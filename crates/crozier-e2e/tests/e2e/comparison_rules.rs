@@ -2288,14 +2288,15 @@ sdk_env_full_schema!("comparison_rules.rs";
     a_repeated_credential_is_explained_beside_a_missing_none_argument,
     a_union_with_a_discriminator_still_constructs_the_member_its_example_fits,
     an_added_arguments_import_is_explained_over_several_lines,
-    a_required_query_array_of_models_is_explained_with_its_import,
-    a_wrapped_scalar_member_is_explained_on_one_line_and_on_three,
+    // The pair's runtime writes a list of one model as that model's fields.
+    a_required_query_array_of_models_is_explained_with_its_import ["GET /snapshots": "is not of type 'array'"],
+    // The pair's wrapper sends a mapped scalar as an object holding `value`.
+    a_wrapped_scalar_member_is_explained_on_one_line_and_on_three ["POST /assets": "'sensor' is a required property"],
     a_download_passes_its_required_query_enum_in_docstrings,
     a_call_left_without_any_argument_is_explained,
     an_import_the_omitted_arguments_alone_use_is_explained,
     an_optional_bare_object_body_is_explained_where_its_type_wraps,
     a_file_answered_under_a_status_range_is_streamed,
-    a_file_answered_under_a_plain_status_is_no_range_departure,
     a_sole_required_nullable_argument_passes_its_declared_example,
     two_calls_ending_alike_each_keep_their_repaired_list,
     a_rejected_list_of_several_items_is_explained_where_it_wraps,
@@ -2315,4 +2316,7 @@ sdk_env_full_schema!("comparison_rules.rs";
     a_constant_headers_description_is_explained_over_several_paragraphs,
     an_aliased_collapsed_property_keeps_its_description,
     a_self_aliased_variants_forward_references_are_explained_on_one_line,
+    ;
+    "the SDK it generates documents no call that sends a request":
+    a_file_answered_under_a_plain_status_is_no_range_departure,
 );
