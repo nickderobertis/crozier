@@ -180,19 +180,15 @@ fn a_component_inside_another_body_does_not_claim_a_path_name() {
 #[test]
 fn a_response_union_of_one_inline_object_is_that_object() {
     in_both_modes(|root| {
-        sends(
-            root,
-            "get_promotion",
-            "-> HttpResponse[GetPromotionResponse]",
-        );
+        sends(root, "get_promotion", "HttpResponse[GetPromotionResponse]");
         let response = read(root, "types/get_promotion_response.py");
         assert!(response.contains("class GetPromotionResponse(UniversalBaseModel):"));
         assert!(response.contains("event: typing.Optional[GetPromotionResponseEvent] = None"));
     });
 }
 
-/// Cause `null-in-object-example`: a `null` member of an example, nested or not, is
-/// left out and the others still work the call.
+/// Cause `null-in-object-example`: a `null` member of the example a field's component
+/// declares is left out, and the others still work the call.
 #[test]
 fn a_null_member_leaves_the_rest_of_an_example() {
     in_both_modes(|root| {

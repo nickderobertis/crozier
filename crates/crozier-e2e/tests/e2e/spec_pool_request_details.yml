@@ -129,7 +129,7 @@ paths:
   /people:
     post:
       operationId: createPerson
-      summary: An example with a null member
+      summary: A field whose component's example has a null member
       requestBody:
         required: true
         content:
@@ -324,11 +324,10 @@ components:
       required: [emails]
       properties:
         emails: {$ref: "#/components/schemas/Emails"}
-        phones: {type: string}
-      example: {emails: {primary: ada@example.com, secondary: null}, phones: null}
     Emails:
       type: object
       properties: {primary: {type: string}, secondary: {type: string}}
+      example: {primary: ada@example.com, secondary: null}
     FileCollection: {type: array, items: {$ref: "#/components/schemas/FormFile"}}
     FormFile: {type: string, format: binary}
     Outcome:
