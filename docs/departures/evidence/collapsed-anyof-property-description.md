@@ -140,3 +140,6 @@ alike; the text is the document's own.
 
 The journey `comparison_rules::an_aliased_collapsed_property_keeps_its_description`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:f2c880b5c7cd/aliased-collapsed-anyof-description`.

@@ -120,3 +120,6 @@ is the only value it admits, and crozier passes `None`.
 
 The journey `comparison_rules::a_null_only_required_property_is_passed_none` holds the
 rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:ba0847aa7946/null-only-required-field-none`.

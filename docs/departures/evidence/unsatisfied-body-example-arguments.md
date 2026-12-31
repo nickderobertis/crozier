@@ -203,7 +203,12 @@ listmonk's analytics deletion (`b9bacc15`) requires a form whose one field is
 `import datetime`. Each import is accepted only where nothing but an added argument uses
 it.
 
-The journey `comparison_rules::a_property_one_arm_demands_is_passed_to_its_own_model`
-and `comparison_rules::an_added_arguments_import_is_explained_over_several_lines` and
-`comparison_rules::an_added_dates_import_is_explained` holds the rule, with a near miss
-it reports.
+The journeys `comparison_rules::a_property_one_arm_demands_is_passed_to_its_own_model`,
+`comparison_rules::an_added_arguments_import_is_explained_over_several_lines` and
+`comparison_rules::an_added_dates_import_is_explained` hold the rule, each with a near
+miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:c5c97a55b982/unsatisfied-body-wrapped-import-unrecognised`,
+`output:9c9e2fdbd572/nested-anyof-arm-argument` and
+`output:b9bacc15711f/added-argument-datetime-import`.

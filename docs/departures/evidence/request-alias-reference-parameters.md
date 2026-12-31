@@ -161,3 +161,6 @@ Fern also lists keep their text and place.
 
 The journey `comparison_rules::a_reference_lists_the_fields_around_a_query_parameter`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:5522f4a1924e/request-parameter-row-with-query-between-fields`.

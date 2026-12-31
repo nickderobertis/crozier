@@ -59,3 +59,6 @@ counted any line holding the word as a use. It now counts uses of the module (`j
 The journey
 `comparison_rules::an_unused_json_import_is_explained_beside_a_mention_of_json` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:a8d0c69a70d2/multipart-datetime-unused-json-docstring-mention`.

@@ -43,3 +43,6 @@ discarding ones and accepts the method only where the result is Fern's, token
 for token; the `reference.md` heading's return type and `raw_client.py`'s
 `contextlib` import follow from it. A method under `200`, or one whose
 arguments, path or error handling differ, stays unmatched.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:10102c34e06b/range-success-binary-response`.

@@ -99,3 +99,8 @@ declares that value for a property of that name.
 The journey
 `comparison_rules::a_declared_timestamp_is_explained_wherever_the_document_gives_it`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:703a5244878a/declared-timestamp-departure-misses-sources`,
+`output:c587fc361481/declared-timestamp-departure-misses-sources` and
+`output:43cecbc3c30d/declared-timestamp-departure-misses-sources`.

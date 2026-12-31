@@ -59,3 +59,6 @@ length, item against item.
 The journey
 `comparison_rules::a_rejected_list_of_several_items_is_explained_where_it_wraps` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:a9e34d23136a/rejected-placeholder-list-wraps-with-several-items`.

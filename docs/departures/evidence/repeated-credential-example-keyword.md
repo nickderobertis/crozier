@@ -105,3 +105,6 @@ to `docstring-required-nullable-none`.
 The journey
 `comparison_rules::a_repeated_credential_is_explained_beside_a_missing_none_argument`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:2d733f32e0e9/repeated-credential-beside-none-arguments`.

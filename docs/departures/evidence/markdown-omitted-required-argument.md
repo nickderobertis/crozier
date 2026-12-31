@@ -88,7 +88,14 @@ call that `unsatisfied-body-example-arguments` or `optional-raw-body-example-arg
 explains stays theirs, and a required file part stays
 `multipart-object-required-file-example`'s.
 
-The journey `comparison_rules::a_download_passes_its_required_query_enum_in_docstrings`
-and `comparison_rules::a_call_left_without_any_argument_is_explained` and
-`comparison_rules::an_import_the_omitted_arguments_alone_use_is_explained` holds the
-rule, with a near miss it reports.
+The journeys
+`comparison_rules::a_download_passes_its_required_query_enum_in_docstrings`,
+`comparison_rules::a_call_left_without_any_argument_is_explained` and
+`comparison_rules::an_import_the_omitted_arguments_alone_use_is_explained` hold the
+rule, each with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:e8fabbe0db83/wildcard-download-docstring-omits-required-query`,
+`output:fba16690827d/wildcard-download-docstring-omits-required-query`,
+`output:62810d853fc3/omitted-required-arguments-bare-call` and
+`output:d1b013a83576/omitted-required-arguments-trimmed-import`.

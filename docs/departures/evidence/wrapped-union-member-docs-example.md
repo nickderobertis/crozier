@@ -65,3 +65,6 @@ spelling.
 The journey
 `comparison_rules::a_wrapped_scalar_member_is_explained_on_one_line_and_on_three` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:ffa02b546ef3/wrapped-scalar-union-member-docs-example`.

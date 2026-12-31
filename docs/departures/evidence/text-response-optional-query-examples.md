@@ -87,3 +87,6 @@ parameter's schema through its `$ref` and accepts a call Fern writes empty.
 The journey
 `comparison_rules::a_text_answers_optional_queries_pass_their_components_examples` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:4c454390b099/text-response-query-example-from-ref-schema`.

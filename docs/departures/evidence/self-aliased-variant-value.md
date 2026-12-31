@@ -151,3 +151,7 @@ rule writes each call as its width lays it out.
 The journey
 `comparison_rules::a_self_aliased_variants_forward_references_are_explained_on_one_line`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:50e242e09620/self-aliased-variant-forward-refs-one-line` and
+`output:3e1fa612fe81/self-aliased-variant-forward-refs-one-line`.

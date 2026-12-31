@@ -89,3 +89,6 @@ Fern's.
 The journey
 `comparison_rules::an_optional_bare_object_body_is_explained_where_its_type_wraps` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:4ee2137b6829/bare-inline-object-body-required`.

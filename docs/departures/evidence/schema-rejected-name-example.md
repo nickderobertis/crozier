@@ -148,3 +148,6 @@ paired.
 
 The journey `comparison_rules::two_calls_ending_alike_each_keep_their_repaired_list`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:2fe49c51ba80/repeated-wrapped-name-example-overlaps`.

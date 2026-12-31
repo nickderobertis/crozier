@@ -121,3 +121,6 @@ item the document declares.
 The journey
 `comparison_rules::a_union_with_a_discriminator_still_constructs_the_member_its_example_fits`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:c5c97a55b982/union-example-heuristic-required-enum`.

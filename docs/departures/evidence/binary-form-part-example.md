@@ -48,3 +48,6 @@ certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) for a parameter annot
 
 The journey `comparison_rules::a_list_of_binary_parts_is_passed_bytes` holds the rule,
 with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:d89d1fee8bb1/binary-list-form-part-example`.

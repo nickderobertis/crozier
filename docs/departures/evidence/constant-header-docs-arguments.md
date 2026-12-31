@@ -80,3 +80,6 @@ is, and still only for a header the document defaults.
 The journey
 `comparison_rules::a_constant_headers_description_is_explained_over_several_paragraphs`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:43cecbc3c30d/constant-header-docs-multi-paragraph`.

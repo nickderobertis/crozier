@@ -62,3 +62,6 @@ is how it would then be written.
 The journey
 `comparison_rules::a_required_query_array_of_models_is_explained_with_its_import` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:9cadf958d4d8/required-query-array-example-import-joined`.

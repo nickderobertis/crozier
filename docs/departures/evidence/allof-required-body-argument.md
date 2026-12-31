@@ -61,3 +61,7 @@ constructor.
 The journey
 `comparison_rules::a_union_members_all_of_requirement_is_passed_to_that_member` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:356c4f642257/allof-required-argument-in-union-member` and
+`output:9446af8a1229/allof-required-argument-in-union-member`.

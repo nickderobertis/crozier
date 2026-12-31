@@ -341,3 +341,6 @@ rule reads together with the argument.
 The journey
 `comparison_rules::a_sole_required_nullable_argument_passes_its_declared_example` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:59112914ae06/sole-required-nullable-example-argument`.

@@ -79,3 +79,8 @@ gives that date for a parameter of that name.
 
 The journey `comparison_rules::an_unquoted_date_parameter_keeps_its_declared_date` holds
 the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:356c4f642257/unquoted-date-parameter-example`,
+`output:a7da6852143c/unquoted-date-parameter-example` and
+`output:cfe7ba3b4ffc/unquoted-date-required-parameter`.

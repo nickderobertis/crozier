@@ -127,3 +127,6 @@ Markdown, a name the method does not have); crozier leaves both out by the rulin
 The journey
 `comparison_rules::a_minimal_call_leaves_out_an_example_an_all_of_member_annotates`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:356c4f642257/minimal-call-annotated-member-example`.

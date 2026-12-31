@@ -36,3 +36,6 @@ The rule pairs two aligned lines of `README.md` or `reference.md` that differ
 only in names ending `_None_` on Fern's side and `_None` on crozier's, where that
 `_None` name is the class of a discriminated union's variant in the source
 document. Any other difference on the line stays unmatched.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:0cb13dd248e9/none-variant-snippet-name`.

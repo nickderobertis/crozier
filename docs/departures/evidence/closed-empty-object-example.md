@@ -128,3 +128,7 @@ paired in their order in the file.
 
 The journey `comparison_rules::equal_looking_closed_empty_bodies_are_each_explained`
 holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:14d0c552a89b/closed-empty-object-example-rule-imprecise` and
+`output:5455d435d750/closed-empty-object-example-repeated-neighbours`.
