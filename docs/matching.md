@@ -2563,6 +2563,41 @@ A subtype that is nothing but `allOf: [$ref <its discriminated base>]` is the
 (OmniTrust's `MappedField`): crozier keeps the tag-only wrapper that parses
 the document's payloads.
 
+**Property, item, map-value and response types, as measured.** Measured on the
+downloaded specs and on one document written for every shape, and pinned by
+`crates/crozier-e2e/tests/e2e/property_types.rs`, whose tests name each cause:
+
+- *When a schema is the component it names.* An array element that is an `allOf`
+  of one `$ref` is that component, whatever description, `readOnly` or
+  `type: object` stands beside it, in a property, an array component, a body and
+  a response; `nullable: true` there makes the element optional. A property of an
+  inline body or response offering one `$ref` through `oneOf` or `anyOf` is that
+  component as well. An open map beside alternatives is the map.
+- *What an inline type in a container is called.* It is named for the path to it:
+  `{Owner}{Prop}ItemValue` for the value of a map in a list, `…ValueItem` for the
+  element of a list in a map, `…ValueValue` for the leaf of a map of maps. An
+  array component whose element is a union of inline objects declares
+  `{Name}Item` over one model per member. Properties beside an element's
+  alternatives are lost, and the types they nest are declared all the same.
+- *Where `null` is carried.* A reference to a component that only admits `null` is
+  optional in its own place in a union. A `nullable` beside a component's own
+  `$ref` is ignored: the end of the chain decides. A nullable scalar as a map's
+  value stays nullable whether or not the map is, and a 3.0 `nullable: true`
+  beside a value's alternatives counts as the `null` alternative.
+- *What has no readable type.* A `type` JSON Schema does not define, a `$ref` with
+  no slash after its `#`, and a property or its element that writes only
+  `format: string` are unknown; only an array parameter's element of
+  `format: string` is a string. An object one of whose properties is a bare
+  string or boolean is unknown too, and as a property it is required and
+  undocumented, unless its `type` lists several types, which are read instead. A
+  required property of unknown type carries no description, where an optional one
+  does.
+- *Descriptions, enums and examples.* A component that is one inline object, with
+  or without `null` beside it, is documented by that object alone. A string
+  `const` is the only value of the `enum` beside it. A required property offering
+  an exampled scalar component, or a list of one, beside `null` is worked by the
+  component's example.
+
 **A multipart `allOf` of a `$ref` parent sends only its inline members' parts
 (a known Fern bug crozier matches).** Measured on PeerTube's document at Fern
 CLI 5.216.0 / fern-python-sdk 5.42.0 (the spec-pool witness search's

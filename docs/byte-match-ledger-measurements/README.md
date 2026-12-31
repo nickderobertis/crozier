@@ -2894,3 +2894,36 @@ so only its hash, its source and its two results are recorded here.
 `crates/crozier-e2e/tests/e2e/merged_schemas.yml` shows every cause in one document written
 for them; it compares clean with the pair's own output in both enum modes (two Fern
 generations of that document, 2026-12-31).
+
+## Property types of the downloaded specs (2026-12-31)
+
+The downloaded-spec screen of 2026-12-28 attributed 26 causes to what a property, a list
+item, a map value or a response is typed, and to when each is nullable or named. Two more
+came with specs other tasks compared: `inline-described-sole-ref-union-property`
+(`91686c623af0`) and `unrecognized-type-description-dropped` (`064bf83d832f`). crozier
+follows the pair on all 28, and each is `fixed`. Each of the 32 rows of
+[`causes.tsv`](causes.tsv) (one per cause and spec) names the function that holds the rule
+and the test that holds it.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 58 comparisons of the 29 specs that show one
+of them, each in both enum modes; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 34 | 17 |
+| `differs` | 22 | 11 |
+| `crozier-refuses` | 2 | 1 |
+
+No remaining difference comes from one of the 28 causes: `detail` names each cause left and
+the task that owns it. The refusal is `e5477342e0d2`, whose generated client repeats an
+argument name (`form-field-query-name-collision`, request-call-details).
+
+The description a required property of an unrecognized type loses is no departure. The
+document below writes one required, one optional and one nullable property of such a type:
+the pair documents the last two and not the first, as it does for a required property that
+names no type at all, a rule crozier already followed.
+
+Ten of the matching specs are goldens, corpus rows 7625 to 7634.
+`crates/crozier-e2e/tests/e2e/property_types.yml` shows every cause in one document written
+for them; it compares clean with the pair's own output in both enum modes (Fern generations
+of that document, 2026-12-31).
