@@ -2513,7 +2513,50 @@ alias, an `anyOf` of `pattern`-only branches constrains a scalar `allOf` to its
   `TransferTransaction`'s is `HearthOrAssetId`; so every non-transfer
   transaction fails to parse. Correcting it would need a departure that
   removes or relaxes fields across a model and every worked example naming
-  them, so crozier matches it.
+  them, so crozier matches it. Where no branch restates its parent, the model
+  loses the parent's fields altogether: automl's `EvaluationSlice` composes three
+  evaluations extending `TabularEvaluation` and has none of its `id`,
+  `performance` and `create_time`. Reading still keeps them, through
+  `extra="allow"`, and adding them back would change the model's constructor and
+  every example of it, so crozier matches that too.
+- **Mapped `allOf` members (a known Fern bug crozier matches).** An `allOf`
+  member written inline with `type: object` and a `discriminator` that has a
+  `mapping` lends the composition nothing, whether it holds a `oneOf` (automl's
+  `RequestIdentity` loses every field of its `User`) or properties of its own
+  (xyz-hub's `FeatureCollection` loses the `features` it requires, and its
+  method the argument). Reading keeps the data through `extra="allow"`;
+  correcting it would change the models, the union variants holding them and the
+  method signatures together, so crozier matches it. A member that is the whole
+  `allOf`, or that writes no `type`, lends as usual.
+
+**Merged `allOf` components, as measured.** Measured on the downloaded specs and
+on one document written for every shape, and pinned by
+`crates/crozier-e2e/tests/e2e/merged_schemas.rs`, whose tests name each cause:
+
+- *Which parent supplies a property.* A referenced `oneOf` or `anyOf` lends every
+  branch's properties, inline object branches included, unless its
+  `discriminator` maps something, and never the properties written beside it.
+  Where branches spell one property differently the last is the field, and what
+  an earlier one hoists stays exported. A tagged union's variant declares a
+  property once, as the nearest declaration has it. Parents inlined for a
+  conflict come in the order of the first own field they conflict with, and each
+  inlined parent's own fields come before its ancestors'. Beside a `$ref`, an
+  inline member's nested `allOf` gives only its inline schemas, as written.
+- *What a restated property becomes.* Restating a parent's required `[X, 'null']`
+  as `X`, or as a union of `X` and `null`, is no override, nor is `type: null`
+  over a union that admits null. A 3.0 `nullable: true` is overridden. A branch
+  that writes only an `enum` leaves an own property its type.
+- *What an annotated or sole member is.* An annotated scalar is the scalar its
+  chain of references ends at, with that scalar's nullability. An annotated
+  object, however often annotated, is a copy of the object, and a copy annotated
+  as nullable names its nested types after itself. An `allOf` of one inline
+  element is that element, a free-form object and a response's array included.
+- *Which descriptions carry over.* The sole inline element alone documents the
+  type, so an undescribed element leaves it undocumented. A copy takes the inner
+  annotation's description or the object's, never the outer annotation's. A
+  property the parent declares as a `$ref` lends its description to no
+  restatement.
+- *Worked calls.* A `null` in a component's example passes no optional field.
 
 A subtype that is nothing but `allOf: [$ref <its discriminated base>]` is the
 `self-aliased-variant-value` departure in the inheritance spelling too

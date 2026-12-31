@@ -258,7 +258,7 @@ fn a_sole_inline_allof_element_documents_the_model_over_its_own_description() {
         );
         assert!(!model.contains("without key and version"), "{model}");
     });
-    // With no description on the element, the schema's own still documents it.
+    // An element without a description leaves the model undocumented.
     let undescribed = SOLE_INLINE_ALLOF_DESCRIPTION.replace(
         "          description: The template for omitting properties.\n",
         "",
@@ -266,7 +266,7 @@ fn a_sole_inline_allof_element_documents_the_model_over_its_own_description() {
     in_both_modes(&undescribed, |out| {
         let model = read(out, "src/fern/types/plan_input.py");
         assert!(
-            model.contains("Plan input without key and version."),
+            model.contains("class PlanInput(UniversalBaseModel):\n") && !model.contains("\"\"\""),
             "{model}"
         );
     });

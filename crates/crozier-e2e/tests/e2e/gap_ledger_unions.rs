@@ -276,10 +276,12 @@ fn component_compositions_lower_as_the_pair_does() {
         "    files: typing.Optional[typing.List[typing.Any]] = None\n",
     );
     assert!(!types.join("upload_files.py").exists());
-    // The branches' bases lend their properties after every `allOf` member.
+    // The base a branch restates lends the rest of its properties after every
+    // `allOf` member (one no branch restates lends none:
+    // `merged_schemas.rs`, `RouteSlice`).
     assert_has(
         &read(&types, "feature_with_activation.py"),
-        "    script: typing.Optional[str] = None\n    percentage: typing.Optional[int] = None\n    active: typing.Optional[bool] = None\n    id: typing.Optional[str] = None\n    enabled: typing.Optional[bool] = None\n",
+        "    script: typing.Optional[str] = None\n    percentage: typing.Optional[int] = None\n    active: typing.Optional[bool] = None\n    enabled: typing.Optional[bool] = None\n",
     );
     // A union component's sibling properties declare their types.
     assert_has(
@@ -634,7 +636,7 @@ components:
     PercentageFeature:
       allOf:
         - {$ref: '#/components/schemas/FeatureBase'}
-        - {type: object, properties: {percentage: {type: number}}}
+        - {type: object, properties: {id: {type: string}, percentage: {type: number}}}
     ScriptFeature:
       allOf:
         - {$ref: '#/components/schemas/FeatureBase'}

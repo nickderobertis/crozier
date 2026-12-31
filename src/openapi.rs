@@ -3789,6 +3789,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_sibling_one_of_constraints(&mut doc);
     normalize_array_length_alternatives(&mut doc);
     normalize_any_of_all_of_members(&mut doc);
+    normalize_mapped_all_of_members(&mut doc);
     normalize_boolean_property_objects(&mut doc);
     normalize_unresolvable_schema_refs(&mut doc);
     normalize_unresolved_schema_pointers(&mut doc);
@@ -4484,6 +4485,44 @@ fn normalize_any_of_all_of_members(doc: &mut OpenApi) {
     });
 }
 
+/// Empty each `type: object` member an `allOf` writes inline beside another
+/// member when its `discriminator` maps a value. Fern reads such a member as a
+/// tagged union, with or without a `oneOf`, and a tagged union lends the
+/// composition nothing: xyz-hub's `FeatureCollection` loses the `features` its
+/// member declares and requires, and automl's `RequestIdentity` every field of the
+/// `User` its member's `oneOf` offers. Both are known Fern bugs, matched for now
+/// (docs/matching.md, "Mapped `allOf` members"). A `oneOf` stays on the member,
+/// because its alternatives still lose the tag to it. A member writing no `type`
+/// lends its branches though it is mapped, as `Pet` does in the `c2495454`
+/// comparison.
+/// Driven by `merged_schemas::an_inline_member_with_a_mapped_discriminator_lends_nothing`.
+fn normalize_mapped_all_of_members(doc: &mut OpenApi) {
+    fn mapped_member(member: &Schema) -> bool {
+        member.reference.is_none()
+            && member.ty.as_ref().and_then(TypeField::primary) == Some("object")
+            && member
+                .discriminator
+                .as_ref()
+                .is_some_and(|discriminator| !discriminator.mapping.is_empty())
+    }
+    for_each_root_schema(doc, &mut |schema| {
+        for_each_schema_in(schema, &mut |node| {
+            let Some(members) = node.all_of.as_mut().filter(|members| members.len() > 1) else {
+                return;
+            };
+            for member in members.iter_mut().filter(|member| mapped_member(member)) {
+                let one_of = member.one_of.take();
+                *member = Schema {
+                    ty: Some(TypeField::Single("object".to_string())),
+                    discriminator: member.discriminator.take().filter(|_| one_of.is_some()),
+                    one_of,
+                    ..Schema::default()
+                };
+            }
+        });
+    });
+}
+
 /// Read an object one of whose `properties` is a bare boolean as Fern's unknown
 /// type. Fern's importer (measured at CLI 5.163.1) cannot convert such an
 /// object, and the node it stands in is `typing.Any`: Webflow's field
@@ -5070,32 +5109,84 @@ fn normalize_format_only_string(doc: &mut OpenApi) {
 /// and title kept over the member's: the certified pair types it `float`, where
 /// the `allOf` would otherwise lower to an empty model
 /// (`docs/fern-measurements/handed-off/document-acceptance/crozier-refuses-boolean-schema/`).
+///
+/// A member that is an enum documents the type alone, whatever is written beside
+/// the `allOf`, so a described property keeps its `allOf`: ShipEngine's
+/// `image_content_type` is documented by its own description on the field and by
+/// the member's on the enum it hoists.
+///
+/// A component whose member is an object that declares no properties is that
+/// free-form object, documented the same way: kanidm's `ScimEntryPostGeneric` is `allOf: [{type:
+/// object, description}]`, and the certified pair declares it `Dict[str, Any]`
+/// and takes it whole as `request`.
+/// Driven by `merged_schemas::a_sole_inline_element_is_the_type_it_documents`.
 fn normalize_single_scalar_all_of(doc: &mut OpenApi) {
-    for_each_root_schema(doc, &mut |schema| {
-        for_each_schema_in(schema, &mut |node| {
-            let Some([member]) = node.all_of.as_deref() else {
-                return;
-            };
-            let scalar = member.reference.is_none()
-                && member.properties.is_empty()
-                && member.all_of.is_none()
-                && member.one_of.is_none()
-                && member.any_of.is_none()
-                && matches!(
-                    member.ty.as_ref().and_then(TypeField::primary),
-                    Some("string" | "number" | "integer" | "boolean")
-                );
-            let mut rest = node.clone();
-            rest.all_of = None;
-            rest.description = None;
-            rest.title = None;
-            if !scalar || rest != Schema::default() {
-                return;
-            }
-            let mut collapsed = member.clone();
+    fn sole_member(node: &Schema) -> Option<&Schema> {
+        let [member] = node.all_of.as_deref()? else {
+            return None;
+        };
+        let mut rest = node.clone();
+        rest.all_of = None;
+        rest.description = None;
+        rest.title = None;
+        (rest == Schema::default()
+            && member.reference.is_none()
+            && member.properties.is_empty()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none())
+        .then_some(member)
+    }
+    fn described_enum(node: &Schema) -> bool {
+        node.description.is_some()
+            && sole_member(node).is_some_and(|member| member.enum_values.is_some())
+    }
+    fn collapse(node: &mut Schema) {
+        let Some(member) = sole_member(node).filter(|member| {
+            matches!(
+                member.ty.as_ref().and_then(TypeField::primary),
+                Some("string" | "number" | "integer" | "boolean")
+            )
+        }) else {
+            return;
+        };
+        let mut collapsed = member.clone();
+        if collapsed.enum_values.is_none() {
             collapsed.description = node.description.take().or(collapsed.description);
-            collapsed.title = node.title.take().or(collapsed.title);
-            *node = collapsed;
+        }
+        collapsed.title = node.title.take().or(collapsed.title);
+        *node = collapsed;
+    }
+    for schema in doc.components.schemas.values_mut() {
+        let free_form = sole_member(schema).filter(|member| {
+            member.ty.as_ref().and_then(TypeField::primary) == Some("object")
+                && !member.properties.declared()
+                && matches!(
+                    member.additional_properties,
+                    None | Some(AdditionalProperties::Bool(false))
+                )
+        });
+        if let Some(member) = free_form.cloned() {
+            *schema = member;
+        }
+    }
+    for_each_root_schema(doc, &mut |schema| {
+        collapse(schema);
+        for_each_schema_in(schema, &mut |node| {
+            for property in node.properties.values_mut() {
+                if !described_enum(property) {
+                    collapse(property);
+                }
+            }
+            if let Some(items) = &mut node.items {
+                collapse(items);
+            }
+            if let Some(AdditionalProperties::Schema(value)) = &mut node.additional_properties {
+                collapse(value);
+            }
+            for members in [&mut node.one_of, &mut node.any_of, &mut node.all_of] {
+                members.iter_mut().flatten().for_each(collapse);
+            }
         });
     });
 }

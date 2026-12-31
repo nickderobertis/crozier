@@ -220,6 +220,7 @@ components:
         - {$ref: '#/components/schemas/FeatureBase'}
         - type: object
           properties:
+            id: {type: string, description: The id a script answers to.}
             script: {type: string}
     PercentFeature:
       allOf:

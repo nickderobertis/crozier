@@ -1,0 +1,399 @@
+openapi: 3.1.0
+info: {title: Trail Office, version: "1"}
+paths:
+  /routes/{id}/slices:
+    get:
+      operationId: list_slices
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200':
+          description: The slices.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {type: array, items: {$ref: '#/components/schemas/RouteSlice'}}
+  /postings:
+    post:
+      operationId: create_posting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Posting'}}}
+      responses:
+        '204': {description: Posted.}
+  /downloads:
+    post:
+      operationId: start_download
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Download'}}}
+      responses:
+        '204': {description: Started.}
+  /gates:
+    put:
+      operationId: replace_gates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gates]
+              properties:
+                gates: {type: array, items: {$ref: '#/components/schemas/Gate'}}
+      responses:
+        '204': {description: Replaced.}
+  /office:
+    get:
+      operationId: get_office
+      responses:
+        '200':
+          description: The office.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Office'}}}
+components:
+  schemas:
+    Office:
+      type: object
+      properties:
+        login: {$ref: '#/components/schemas/Login'}
+        notice: {$ref: '#/components/schemas/Notice'}
+        audit: {$ref: '#/components/schemas/AuditEvent'}
+        badge:
+          description: The badge a visitor wears.
+          allOf: [{type: string, enum: [day, season], description: How long a badge lasts.}]
+    # allof-union-branch-parent-lent-without-override and
+    # allof-union-superseded-branch-property-types.
+    RouteBase:
+      type: object
+      properties: {id: {type: string}, name: {type: string}}
+    HikeRoute:
+      allOf:
+        - {$ref: '#/components/schemas/RouteBase'}
+        - type: object
+          properties:
+            metrics:
+              type: object
+              properties:
+                legs: {type: array, items: {type: object, properties: {km: {type: number}}}}
+    RideRoute:
+      allOf:
+        - {$ref: '#/components/schemas/RouteBase'}
+        - type: object
+          properties:
+            metrics: {type: object, properties: {climb: {type: integer}}}
+            surface: {type: string}
+    Route:
+      oneOf:
+        - {$ref: '#/components/schemas/HikeRoute'}
+        - {$ref: '#/components/schemas/RideRoute'}
+    RouteSlice:
+      allOf:
+        - {$ref: '#/components/schemas/Route'}
+        - {type: object, properties: {active: {type: boolean}}}
+    # allof-inline-typed-mapped-oneof-lends-nothing.
+    PendingVisitor:
+      type: object
+      required: [phase]
+      properties: {phase: {type: string}, queue: {type: integer}}
+    ReadyVisitor:
+      type: object
+      required: [phase]
+      properties: {phase: {type: string}, guide: {type: string}}
+    Login:
+      allOf:
+        - type: object
+          oneOf:
+            - {$ref: '#/components/schemas/PendingVisitor'}
+            - {$ref: '#/components/schemas/ReadyVisitor'}
+          discriminator:
+            propertyName: phase
+            mapping:
+              pending: '#/components/schemas/PendingVisitor'
+              ready: '#/components/schemas/ReadyVisitor'
+        - {type: object, properties: {session: {type: string}}}
+    # allof-inline-mapped-base-lends-nothing.
+    Survey:
+      allOf:
+        - {$ref: '#/components/schemas/RouteBase'}
+        - type: object
+          required: [stops]
+          properties: {stops: {type: array, items: {type: string}}}
+          discriminator:
+            propertyName: name
+            mapping: {route: '#/components/schemas/RouteBase'}
+    # allof-ref-union-unmapped-discriminator.
+    LoadRun:
+      type: object
+      properties: {kind: {type: string}, rate: {type: integer}}
+    SmokeRun:
+      type: object
+      properties: {kind: {type: string}, arrivals: {type: integer}}
+    Run:
+      oneOf:
+        - {$ref: '#/components/schemas/LoadRun'}
+        - {$ref: '#/components/schemas/SmokeRun'}
+      discriminator: {propertyName: kind}
+      required: [kind]
+      properties:
+        kind: {type: string}
+        remark: {type: string}
+    RunReply:
+      allOf:
+        - {$ref: '#/components/schemas/Run'}
+        - {type: object, properties: {id: {type: string}}}
+    # parent-with-properties-and-union-lends-branches.
+    PlanFields:
+      type: object
+      properties: {title: {type: string}}
+      oneOf:
+        - {type: object, required: [planRef], properties: {planRef: {type: string}}}
+        - {type: object, required: [groupRef], properties: {groupRef: {type: string}}}
+      additionalProperties: true
+    Plan:
+      allOf:
+        - {$ref: '#/components/schemas/PlanFields'}
+        - {type: object, required: [key], properties: {key: {type: string}}}
+    # mapped-union-variant-duplicate-inherited-field, one and two levels up.
+    NoticeBase:
+      type: object
+      properties: {done: {type: boolean}, sent: {type: string}}
+    PersonNotice:
+      allOf:
+        - {$ref: '#/components/schemas/NoticeBase'}
+        - type: object
+          required: [kind]
+          properties:
+            kind: {type: string, enum: [person]}
+            done: {type: boolean, description: Whether the person answered.}
+            email: {type: string}
+    CrowdNoticeBase:
+      allOf:
+        - {$ref: '#/components/schemas/NoticeBase'}
+        - {type: object, properties: {done: {type: integer}, size: {type: integer}}}
+    CrowdNotice:
+      allOf:
+        - {$ref: '#/components/schemas/CrowdNoticeBase'}
+        - type: object
+          required: [kind]
+          properties: {kind: {type: string, enum: [crowd]}}
+    Notice:
+      oneOf:
+        - {$ref: '#/components/schemas/PersonNotice'}
+        - {$ref: '#/components/schemas/CrowdNotice'}
+      discriminator:
+        propertyName: kind
+        mapping:
+          person: '#/components/schemas/PersonNotice'
+          crowd: '#/components/schemas/CrowdNotice'
+    # allof-union-branch-untyped-enum-retypes-own-property.
+    Download:
+      type: object
+      properties:
+        url: {type: string}
+        mirror: {type: boolean}
+      allOf:
+        - oneOf:
+            - {required: [url]}
+            - {required: [mirror], properties: {mirror: {enum: [true]}}}
+    # allof-ref-anyof-lends-inline-object-branch.
+    Reference:
+      anyOf:
+        - {type: object, properties: {summary: {type: string}, link: {type: string}}}
+        - {type: string}
+    Relation:
+      type: object
+      allOf: [{$ref: '#/components/schemas/Reference'}]
+      properties: {state: {type: string}}
+    # overlapping-parents-own-conflict-first.
+    ImportFields:
+      type: object
+      properties: {source: {type: string}, archive: {type: string}}
+    ManifestFields:
+      type: object
+      properties: {slug: {type: string}, source: {type: string}, verified: {type: string}}
+    ImportJob:
+      allOf:
+        - {type: object, properties: {job: {type: string}, verified: {type: boolean}}}
+        - {$ref: '#/components/schemas/ImportFields'}
+        - {$ref: '#/components/schemas/ManifestFields'}
+    # annotated-allof-scalar-follows-chain.
+    PositiveInt: {type: integer, minimum: 1}
+    TrailId: {$ref: '#/components/schemas/PositiveInt'}
+    ReadOnlyTrailId: {allOf: [{$ref: '#/components/schemas/TrailId'}, {readOnly: true}]}
+    TextId: {type: string}
+    ClubId: {allOf: [{$ref: '#/components/schemas/TextId'}, {example: club1}]}
+    WriteOnlyClubId: {allOf: [{$ref: '#/components/schemas/ClubId'}, {writeOnly: true}]}
+    Approved: {type: [boolean, 'null']}
+    ReadOnlyApproved: {allOf: [{$ref: '#/components/schemas/Approved'}, {readOnly: true}]}
+    # annotated-ref-copy-of-annotated-ref.
+    Ranger:
+      type: object
+      required: [call_sign]
+      properties: {call_sign: {type: string}}
+    ReadOnlyRanger: {allOf: [{$ref: '#/components/schemas/Ranger'}, {readOnly: true}]}
+    Handover:
+      type: object
+      properties:
+        ranger: {allOf: [{$ref: '#/components/schemas/ReadOnlyRanger'}, {description: Who takes over.}]}
+        warden: {allOf: [{$ref: '#/components/schemas/ReadOnlyWarden'}, {description: Who hands over.}]}
+        deputy: {allOf: [{$ref: '#/components/schemas/ReadOnlyDeputy'}, {description: Who stands by.}]}
+    Warden:
+      type: object
+      description: A warden.
+      required: [hut]
+      properties: {hut: {type: string}}
+    ReadOnlyWarden: {allOf: [{$ref: '#/components/schemas/Warden'}, {readOnly: true}]}
+    ReadOnlyDeputy:
+      allOf: [{$ref: '#/components/schemas/Warden'}, {readOnly: true, description: A deputy.}]
+    # nullable-annotated-copy-hoists-own-nested-types.
+    SyncJob:
+      type: object
+      required: [state, steps]
+      properties:
+        state: {type: string, enum: [queued, done]}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [status]
+            properties: {status: {type: string, enum: [ok, failed]}}
+    SyncResult:
+      type: object
+      required: [job]
+      properties:
+        job: {allOf: [{$ref: '#/components/schemas/SyncJob'}, {type: [object, 'null']}]}
+    # sole-inline-allof-element-description.
+    Shelter:
+      description: What the office says of a shelter.
+      allOf: [{type: object, properties: {beds: {type: integer}}}]
+    Bridge:
+      type: object
+      description: What the office says of a bridge.
+      allOf: [{type: object, description: A bridge as built., properties: {span: {type: integer}}}]
+    Season:
+      description: What the office says of a season.
+      allOf: [{type: string, enum: [wet, dry], description: The season itself.}]
+    ShelterList:
+      type: object
+      properties:
+        shelters:
+          type: array
+          items:
+            description: What the list says of an entry.
+            allOf: [{type: object, description: The entry itself., properties: {beds: {type: integer}}}]
+    # cyclic-parent-inlined-ancestor-order.
+    Element:
+      type: object
+      properties:
+        id: {type: string}
+        extension: {type: array, items: {$ref: '#/components/schemas/Extension'}}
+    Extension:
+      allOf:
+        - {$ref: '#/components/schemas/Element'}
+        - {type: object, properties: {age: {$ref: '#/components/schemas/Age'}}}
+    Quantity:
+      allOf:
+        - {$ref: '#/components/schemas/Element'}
+        - {type: object, properties: {value: {type: number}, unit: {type: string}}}
+    Age:
+      allOf:
+        - {$ref: '#/components/schemas/Quantity'}
+        - {type: object, properties: {}}
+    # allof-sole-inline-free-form-object.
+    Posting:
+      allOf: [{type: object, description: Whatever the poster writes.}]
+    # restated-nullable-parent-property-3-1 and
+    # restated-nullable-parent-property-as-union.
+    LayoutInfo:
+      type: object
+      required: [version, epoch, model]
+      properties:
+        version: {type: [integer, 'null'], description: The version in use.}
+        epoch: {type: [string, 'null']}
+        model: {type: string}
+    StoredLayout:
+      allOf:
+        - {$ref: '#/components/schemas/LayoutInfo'}
+        - type: object
+          required: [changed]
+          properties: {version: {type: integer}, changed: {type: boolean}}
+    CollectedLayout:
+      allOf:
+        - {$ref: '#/components/schemas/LayoutInfo'}
+        - type: object
+          properties:
+            epoch: {anyOf: [{type: 'null'}, {type: string, pattern: '^[a-z]+$'}]}
+    AuditPhase: {type: string, enum: [before, after]}
+    AuditRecord:
+      type: object
+      required: [event, phase, actor]
+      properties:
+        actor: {type: string}
+        event: {type: [string, 'null']}
+        phase: {oneOf: [{$ref: '#/components/schemas/AuditPhase'}, {type: 'null'}]}
+    CurrentAudit:
+      allOf:
+        - {$ref: '#/components/schemas/AuditRecord'}
+        - type: object
+          properties:
+            schema: {type: string, const: current}
+            event: {type: string}
+            phase: {$ref: '#/components/schemas/AuditPhase'}
+    LegacyAudit:
+      allOf:
+        - {$ref: '#/components/schemas/AuditRecord'}
+        - type: object
+          properties:
+            schema: {type: string, const: legacy}
+            event: {type: 'null'}
+            phase: {type: 'null'}
+    AuditEvent:
+      oneOf:
+        - {$ref: '#/components/schemas/CurrentAudit'}
+        - {$ref: '#/components/schemas/LegacyAudit'}
+      discriminator:
+        propertyName: schema
+        mapping:
+          current: '#/components/schemas/CurrentAudit'
+          legacy: '#/components/schemas/LegacyAudit'
+    # nested-allof-inside-inline-member.
+    Problem:
+      type: object
+      required: [title]
+      properties: {title: {type: string, description: What went wrong.}, trace: {type: string}}
+    Paging:
+      type: object
+      required: [page]
+      properties: {page: {type: integer}}
+    PagingProblem:
+      allOf:
+        - {$ref: '#/components/schemas/Problem'}
+        - allOf:
+            - {$ref: '#/components/schemas/Paging'}
+            - {type: object, properties: {title: {example: page_out_of_bounds}}}
+    # null-in-nested-component-example.
+    Lock:
+      type: object
+      required: [code]
+      properties: {code: {type: string}}
+    Gate:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        lock: {anyOf: [{$ref: '#/components/schemas/Lock'}, {type: 'null'}]}
+      example: {name: north, lock: null}
+    # referenced-parent-property-lends-no-description.
+    PromptKind: {type: string, enum: [text, option]}
+    Prompt:
+      type: object
+      required: [kind]
+      properties:
+        kind: {$ref: '#/components/schemas/PromptKind', description: The kind of prompt.}
+        label: {type: string}
+    TextPrompt:
+      allOf:
+        - {$ref: '#/components/schemas/Prompt'}
+        - type: object
+          required: [kind]
+          properties: {kind: {type: string, enum: [text]}}
