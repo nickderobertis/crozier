@@ -26,6 +26,8 @@ fn generate(dir: &Path, spec: &str, mode: &str) -> PathBuf {
 }
 
 fn in_both_modes(check: impl Fn(&Path)) {
+    // The enum beside a type JSON Schema lacks: no value satisfies `chosenTint`.
+    crate::full_schema::unsatisfiable(&["POST /swatches"]);
     let dir = tempfile::tempdir().expect("tempdir");
     for mode in ["python-enums", "literals"] {
         check(&generate(dir.path(), ORCHARD_OFFICE, mode).join("src/fern"));
@@ -450,13 +452,31 @@ fn a_required_nullable_reference_is_worked_by_its_component() {
 }
 
 sdk_env_full_schema!("property_types.rs";
-    an_element_naming_one_component_is_that_component,
-    a_lone_reference_alternative_is_the_component,
-    an_open_map_beside_alternatives_is_the_map,
-    a_container_names_the_inline_type_it_holds,
-    null_is_carried_where_the_value_admits_it,
-    a_schema_naming_no_type_is_unknown,
-    a_lone_object_drops_the_description_beside_it,
-    a_const_narrows_the_enum_beside_it,
-    a_required_nullable_reference_is_worked_by_its_component,
+    an_element_naming_one_component_is_that_component [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    a_lone_reference_alternative_is_the_component [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    an_open_map_beside_alternatives_is_the_map [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    a_container_names_the_inline_type_it_holds [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    null_is_carried_where_the_value_admits_it [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    a_schema_naming_no_type_is_unknown [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    a_lone_object_drops_the_description_beside_it [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    a_const_narrows_the_enum_beside_it [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
+    a_required_nullable_reference_is_worked_by_its_component [
+        "PUT /valve": "its schema declares the type 'bool', which JSON Schema does not have, so it is not validated",
+    ],
 );
