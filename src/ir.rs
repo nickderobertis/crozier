@@ -21026,15 +21026,11 @@ impl Builder<'_> {
                 if !parent.properties.is_empty() || !typed && parent.discriminator.is_some() {
                     continue;
                 }
-                for branch in parent.one_of.iter().chain(&parent.any_of).flatten() {
-                    let target = match branch.reference.as_deref() {
-                        Some(reference) => resolve_ref_from_schemas(schemas, reference),
-                        None => Some(branch),
-                    };
-                    if let Some(target) = target {
-                        let flattened = all_properties_of(schemas, target, 0);
-                        self.collect_fields(name, &flattened, &[], &mut fields);
-                    }
+                if let Some(branches) = &parent.one_of {
+                    self.collect_branches(name, branches, &mut fields);
+                }
+                if let Some(branches) = &parent.any_of {
+                    self.collect_branches(name, branches, &mut fields);
                 }
             }
         }
@@ -21531,6 +21527,22 @@ impl Builder<'_> {
             single.properties.insert(key.clone(), property.clone());
             let owner = owners.get(key).map_or(name, String::as_str);
             self.collect_fields(owner, &single, required, fields);
+        }
+    }
+
+    /// Collect the properties a referenced union parent's `branches` lend, each
+    /// read with its whole `allOf` chain and optional whatever its branch requires.
+    fn collect_branches(&mut self, name: &str, branches: &[Schema], fields: &mut Vec<Field>) {
+        let schemas = self.schemas;
+        for branch in branches {
+            let target = match branch.reference.as_deref() {
+                Some(reference) => resolve_ref_from_schemas(schemas, reference),
+                None => Some(branch),
+            };
+            if let Some(target) = target {
+                let flattened = all_properties_of(schemas, target, 0);
+                self.collect_fields(name, &flattened, &[], fields);
+            }
         }
     }
 
