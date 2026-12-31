@@ -2472,7 +2472,7 @@ is read; an empty object is no example; and Fern's importer builds no example fo
 an operation answering text or a file, so none of these is read there.
 
 **When a declared example is no value for its field.** Pinned by
-`crates/crozier-e2e/tests/e2e/spec_pool_example_values.rs`, over the shapes 18
+`crates/crozier-e2e/tests/e2e/spec_pool_example_values.rs`, over the shapes 20
 downloaded specs declare. An empty list, or a value of a JSON kind the type does
 not hold, is no example: the field takes its own declared example, else its
 placeholder, and never the one its component's example lends it. An empty map

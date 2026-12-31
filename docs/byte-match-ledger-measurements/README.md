@@ -29,7 +29,7 @@ then those of 21 more
 ([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)),
 and those of the 25 whose worked calls differed
 ([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)),
-and of the 18 whose example values did
+and of the 20 whose example values did
 ([2026-12-30](#example-values-of-the-downloaded-specs-2026-12-30)).
 
 Every pair tree used came from the certified-tree store
@@ -2868,18 +2868,18 @@ source and its two results are recorded here.
 
 ## Example values of the downloaded specs (2026-12-30)
 
-18 of the downloaded specs that Fern accepts showed one of 17 causes in how a declared example
+20 of the downloaded specs that Fern accepts showed one of 17 causes in how a declared example
 becomes a Python value: a number given for a string, an empty list or map, a union, a nested
 model, or an untyped value. crozier follows the pair on all 17, and none is a Fern bug or a
 departure. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming the
 function that holds the rule and the test or golden that holds the fix.
 
-[`comparisons.tsv`](comparisons.tsv) holds the 36 comparisons of these specs, both enum modes of
+[`comparisons.tsv`](comparisons.tsv) holds the 40 comparisons of these specs, both enum modes of
 each. No Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 14 | 7 |
+| `match` | 18 | 9 |
 | `differs` | 22 | 11 |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and the task
