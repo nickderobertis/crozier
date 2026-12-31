@@ -20,9 +20,9 @@ use serde::Serialize;
 use crate::error::{Error, Result};
 use crate::ir::{
     is_json_like_media_type, Auth, BodyExample, BodyField, BodySchemaShape, ClientPathParameter,
-    Credential, DiscriminantDocumentation, Endpoint, EndpointPagination, ErrorClass, Field,
-    FormObject, GlobalHeader, HeaderItem, HeaderType, Ir, ObjectType, PageAdvance, Prim,
-    QueryParam, RequestBody, StreamProtocol, TagTypeDecl, TypeDecl, TypeRef,
+    ConverterAnnotation, Credential, DiscriminantDocumentation, Endpoint, EndpointPagination,
+    ErrorClass, Field, FormObject, GlobalHeader, HeaderItem, HeaderType, Ir, ObjectType,
+    PageAdvance, Prim, QueryParam, RequestBody, StreamProtocol, TagTypeDecl, TypeDecl, TypeRef,
 };
 use crate::naming;
 use crate::settings::{EnumType, ExtraFields, Layout};
@@ -7271,11 +7271,12 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
         }
         Some(RequestBody::Single(s)) if s.convert => {
             imports.add_core("serialization", "convert_and_respect_annotation_metadata");
-            let annotation_type = if s.required || s.bare_annotation {
-                s.type_ref.clone()
-            } else {
-                TypeRef::Optional(Box::new(s.type_ref.clone()))
-            };
+            let annotation_type =
+                if s.required || s.converter_annotation == ConverterAnnotation::BareType {
+                    s.type_ref.clone()
+                } else {
+                    TypeRef::Optional(Box::new(s.type_ref.clone()))
+                };
             let annotation = raw_type_str_ctx(&annotation_type, imports, true);
             // A urlencoded single body is sent as form data.
             let key = if s.content_type_override.as_deref()
@@ -13791,6 +13792,34 @@ fn build_example_inner(
                         }
                     })
             };
+            // A docstring keeps the entries of a free-form example that are
+            // `null`, which `reference.md` leaves out; one nested deeper leaves
+            // both (the e2e suite's
+            // `a_component_body_is_worked_from_the_example_it_declares`).
+            if !documentation && !ctx.reference && ctx.resolves_to_unknown_map(&s.type_ref) {
+                let example = body_example
+                    .cloned()
+                    .or_else(|| parse_example_value(s.example.as_deref()?));
+                if let (Example::Dict(pairs), Some(serde_json::Value::Object(fields))) =
+                    (&mut v, example)
+                {
+                    if pairs.iter().all(|(key, _)| fields.contains_key(key)) {
+                        let mut kept: std::collections::HashMap<_, _> =
+                            std::mem::take(pairs).into_iter().collect();
+                        *pairs = fields
+                            .into_iter()
+                            .filter_map(|(key, field)| {
+                                let value = if field.is_null() {
+                                    Example::Atom("None".to_string())
+                                } else {
+                                    kept.remove(&key)?
+                                };
+                                Some((key, value))
+                            })
+                            .collect();
+                    }
+                }
+            }
             // A free-form map body's declared example puts one entry per line in
             // the README as `reference.md` does (measured in
             // docs/fern-measurements/handed-off/example-values/map-body-media-example/).
@@ -15435,10 +15464,10 @@ mod tests {
     };
     use crate::ir::Credential;
     use crate::ir::{
-        AliasType, Auth, BodyField, DiscriminatedUnion, Endpoint, EnumMember, EnumType,
-        ErrorResponse, Field, FormBody, GlobalHeader, HeaderParam, HeaderType, Ir, ObjectType,
-        PathParam, Prim, QueryParam, RequestBody, SingleBody, TagTypeDecl, TypeDecl, TypeRef,
-        UnionMember,
+        AliasType, Auth, BodyField, ConverterAnnotation, DiscriminatedUnion, Endpoint, EnumMember,
+        EnumType, ErrorResponse, Field, FormBody, GlobalHeader, HeaderParam, HeaderType, Ir,
+        ObjectType, PathParam, Prim, QueryParam, RequestBody, SingleBody, TagTypeDecl, TypeDecl,
+        TypeRef, UnionMember,
     };
     use crate::wrap::Doc;
 
@@ -17479,7 +17508,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
         let mut lines = Vec::new();
         let mut imports = Imports::default();
@@ -17546,7 +17575,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
         let auth = Auth::None;
         let mut ctx = example_ctx(&[], &[], &auth);
@@ -18004,7 +18033,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
 
         let ir = ir_with(vec![first_get, put_with_body]);
@@ -18085,7 +18114,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
 
         let ir = ir_with(vec![no_arg_post, body]);
@@ -20386,7 +20415,7 @@ mod tests {
             admits_only_empty_object: false,
             demanded_object: None,
             raw_content: false,
-            bare_annotation: false,
+            converter_annotation: ConverterAnnotation::Argument,
         }));
         ep.response_doc = Some("Created widget.".to_string());
 

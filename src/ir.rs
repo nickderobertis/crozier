@@ -2393,12 +2393,21 @@ pub struct SingleBody {
     /// JSON alternative, whose media the JSON transport would otherwise claim
     /// (`wildcard-binary-body-raw-content`, #1086).
     pub raw_content: bool,
-    /// Whether the converter's `annotation=` names the bare type though the
-    /// argument is optional: an inline array body the operation does not
-    /// require, whose own schema admits no null. Identus' `POST
-    /// /verification/credential` passes
+    /// The type the converter's `annotation=` names.
+    pub converter_annotation: ConverterAnnotation,
+}
+
+/// The type a converted single body's `annotation=` names, beside the type its
+/// `request` argument declares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConverterAnnotation {
+    /// The argument's own type, `typing.Optional[..]` where it is optional.
+    Argument,
+    /// The bare body type though the argument is optional: an inline array body
+    /// the operation does not require, whose own schema admits no null. Identus'
+    /// `POST /verification/credential` passes
     /// `annotation=typing.Sequence[VcVerificationRequest]`.
-    pub bare_annotation: bool,
+    BareType,
 }
 
 /// A rendered body example, with the bare-schema context that changes rendering.
@@ -2408,6 +2417,11 @@ pub enum BodyExample {
     Literal(String),
     /// A bare object's complete schema example, preserving nested empty objects.
     Schema(String),
+    /// An example only Fern's importer reads, so one an operation it declines
+    /// works without: audiobookshelf's `addAuthorImageById` answers `image/*` and
+    /// passes `request="string"` for an `imageUrl` that declares its own. Driven by
+    /// `a_component_body_is_worked_from_the_example_it_declares` in the e2e suite.
+    Imported(String),
 }
 
 impl std::ops::Deref for BodyExample {
@@ -2415,7 +2429,7 @@ impl std::ops::Deref for BodyExample {
 
     fn deref(&self) -> &str {
         match self {
-            Self::Literal(value) | Self::Schema(value) => value,
+            Self::Literal(value) | Self::Schema(value) | Self::Imported(value) => value,
         }
     }
 }
@@ -5783,6 +5797,12 @@ fn build_endpoint(
         (request_body.as_mut(), op.request_body.as_ref())
     {
         single.raw_content = wildcard_binary_beside_json(doc, rb);
+        if fern_imports_no_endpoint_example(doc, op) {
+            single.example = single
+                .example
+                .take()
+                .filter(|example| !matches!(example, BodyExample::Imported(_)));
+        }
     }
     if matches!(request_body, Some(RequestBody::Bytes { .. })) {
         // A bytes body's method takes no header arguments: `get-a-room`'s
@@ -6249,7 +6269,15 @@ fn build_endpoint(
             .as_ref()
             .and_then(selected_json_request_media)
             .and_then(|(_, media)| media.schema.as_ref())
-            .and_then(|schema| declared_doc(schema.description.as_deref())),
+            .and_then(|schema| {
+                // A body copied from an annotated union is documented by the
+                // annotation ([`annotated_inheritance_union`]).
+                declared_doc(
+                    annotated_inheritance_union(doc, schema)
+                        .and_then(|(_, annotation)| annotation)
+                        .or(schema.description.as_deref()),
+                )
+            }),
         body_codegen_named: uses_codegen_request_body_name(op),
         body_description_missing: op
             .request_body
@@ -10192,12 +10220,7 @@ fn resolve_request_body(
         || passed_whole
         || inline_union
         || is_closed_empty_object(schema)
-        || is_map(schema)
-            && schema.all_of.is_none()
-            && matches!(
-                schema.additional_properties,
-                Some(AdditionalProperties::Bool(true))
-            ))
+        || is_map(schema) && schema.all_of.is_none() && admits_any_value(schema))
         && !is_optional(schema);
     let content_type_override = (media_type != "application/json").then(|| media_type.to_string());
     // A nullable one-member composition around a component keeps the component,
@@ -10205,7 +10228,12 @@ fn resolve_request_body(
     // body is `{nullable: true, oneOf: [$ref ProductCreateModify]}`, and Fern
     // takes `request: Optional[ProductCreateModify] = None` (the `R3`
     // measurement).
-    if let Some(reference) = nullable_sole_member_ref(schema) {
+    // A `type: object` beside that composition changes nothing: Orkestra's
+    // `POST /api/v1/apps/{name}/deploy` body is `{type: object, nullable: true,
+    // oneOf: [$ref DeployRequest]}`, and the certified pair takes
+    // `request: Optional[DeployRequest] = None` and declares no body model.
+    let untyped_body = object_type_dropped(schema);
+    if let Some(reference) = nullable_sole_member_ref(&untyped_body) {
         return Some(single(
             TypeRef::Named(ref_to_class(reference)),
             false,
@@ -10260,7 +10288,9 @@ fn resolve_request_body(
         // alias) — serializes as a plain `json=request` with the content-type
         // header.
         if string_enum_values(target).is_some() || is_int_enum(target) {
-            return Some(single(TypeRef::Named(class), required, false, true));
+            let mut body = single(TypeRef::Named(class), required, false, true);
+            work_from_component_example(&mut body, doc, media, target);
+            return Some(body);
         }
         if target.ty.as_ref().and_then(|ty| ty.primary()) == Some("string")
             && target.format.as_deref() == Some("binary")
@@ -10349,45 +10379,15 @@ fn resolve_request_body(
             let type_ref = TypeRef::Named(class);
             let convert = is_map(target) && hoister.needs_convert(&type_ref);
             let mut body = single(type_ref, required, convert, true);
-            // A free-form map component's request is its media example, as an
-            // inline free-form map's is: the certified pair's call passes the
-            // entries a shared `requestBodies` entry declares beside its `$ref`
-            // to `{type: object, additionalProperties: true}`.
-            let free_form_map = is_map(target)
-                && matches!(base_type_ref(target), TypeRef::Dict(_, value)
-                    if *value == TypeRef::Primitive(Prim::Str) || *value == TypeRef::Primitive(Prim::Any));
-            // A map of a string component's values is a string map too, and
-            // without a media example its component's own example is the
-            // request: the Ergo Node API's `Registers` maps to `SValue`
-            // strings and declares `{R4: "1002…"}`, which the certified pair
-            // passes.
-            let string_alias_map = is_map(target)
-                && matches!(
-                    &target.additional_properties,
-                    Some(AdditionalProperties::Schema(value))
-                        if value.reference.as_deref().and_then(|r| resolve_ref(doc, r)).is_some_and(|value| {
-                            value.reference.is_none()
-                                && value.enum_values.is_none()
-                                && value.ty.as_ref().and_then(TypeField::primary) == Some("string")
-                        })
-                );
-            if free_form_map || string_alias_map {
-                if let RequestBody::Single(single) = &mut body {
-                    single.example = media_example(doc, media)
-                        .map(|example| index_keyed_map_example(example).to_string())
-                        .map(BodyExample::Literal)
-                        .or_else(|| {
-                            schema_example(target)
-                                .filter(|_| string_alias_map)
-                                .filter(|example| {
-                                    example.as_object().is_some_and(|entries| {
-                                        !entries.is_empty()
-                                            && entries.values().all(serde_json::Value::is_string)
-                                    })
-                                })
-                                .map(|example| BodyExample::Literal(example.to_string()))
-                        });
-                }
+            // A map component's request is its media example, else its own
+            // example, whatever its values: Eclipse Ditto's `PUT
+            // …/entries/{label}/resources` passes the four `ResourceEntry` models
+            // `Resources` declares, lighthouse's `AnyValue` (`{type: object,
+            // additionalProperties: true}`) its own `{"Example": "value"}`, and
+            // the Ergo Node API's `Registers`, a map of `SValue` strings, its
+            // `{R4: "1002…"}`.
+            if is_map(target) {
+                work_from_component_example(&mut body, doc, media, target);
             }
             return Some(body);
         }
@@ -10402,11 +10402,16 @@ fn resolve_request_body(
             // Without a media example the component's own is the worked one:
             // Supabase's `CreateSecretBody` and `BulkUpdateFunctionBody` carry
             // theirs on the schema, and Fern's snippets construct every item.
+            // Without either, the item component's example is the one item:
+            // Intellifi's `ListOfItemIds` lists `IdReadOnly`, a string exampled
+            // `5b7d6cbd7503c445552a1664`.
             if let RequestBody::Single(single) = &mut body {
-                single.example = (media_example(doc, media)
-                    .or_else(|| schema_example(target))
-                    .and_then(example_literal))
-                .map(BodyExample::Literal);
+                single.example = match media_example(doc, media).or_else(|| schema_example(target))
+                {
+                    Some(example) => example_literal(example).map(BodyExample::Literal),
+                    None => resolved_schema_example_literal(target, Some(&doc.components.schemas))
+                        .map(BodyExample::Imported),
+                };
             }
             return Some(body);
         }
@@ -10484,13 +10489,15 @@ fn resolve_request_body(
         // alias, e.g. bunq's `AttachmentPublic`) is passed straight through as a
         // single `json=request` arg, like a map.
         if is_bare_object(target) {
-            return Some(single_with_override(
+            let mut body = single_with_override(
                 TypeRef::Named(class),
                 required,
                 false,
                 true,
                 content_type_override,
-            ));
+            );
+            work_from_component_example(&mut body, doc, media, target);
+            return Some(body);
         }
         // A `$ref` to a `type: "null"` model is an optional `json=request`
         // argument with no content-type header: marimo-plugins'
@@ -10518,15 +10525,69 @@ fn resolve_request_body(
             target.ty.as_ref().and_then(|ty| ty.primary()),
             Some("string" | "integer" | "number" | "boolean")
         ) {
-            return Some(single_with_override(
+            let mut body = single_with_override(
                 TypeRef::Named(class),
                 required,
                 false,
                 true,
                 content_type_override,
-            ));
+            );
+            work_from_component_example(&mut body, doc, media, target);
+            return Some(body);
         }
         return None;
+    }
+    // A type the body declares for itself is named from the operation, with the
+    // `Body` infix a union body takes beside other inputs.
+    let own_type_name = match inputs {
+        RequestInputs::None => request_ctx.to_string(),
+        RequestInputs::Inherited | RequestInputs::Own => format!("{request_ctx}Body"),
+    };
+    // An `allOf` of one annotation and one `$ref` to an inheritance union is a
+    // copy of that union made for this body, as an annotated property's is: the
+    // CATS petstore's shared `Pet` request body is `allOf: [{description, title},
+    // $ref Pet]`, and the certified pair declares `AddPetRequestBody` and
+    // `UpdatePetRequestBody`, each documented by the annotation. The types its
+    // subtypes own (`CatHuntingSkill`) stay the package root's.
+    if let Some((union, annotation)) = annotated_inheritance_union(doc, schema) {
+        let copied_from = hoister.out.len();
+        let copy = hoister.hoist_annotated_copy(&own_type_name, union, annotation)?;
+        let root_types = hoister.root_types;
+        let mut index = 0;
+        hoister.out.retain(|decl| {
+            index += 1;
+            index <= copied_from || !root_types.iter().any(|root| root.name() == decl.name())
+        });
+        let mut body = single_with_override(copy, required, true, true, content_type_override);
+        if let RequestBody::Single(single) = &mut body {
+            single.example = media_example(doc, media)
+                .map(serde_json::Value::to_string)
+                .map(BodyExample::Literal);
+        }
+        return Some(body);
+    }
+    // A body that is an inline string enum declares it: DappsterOS' `PUT
+    // /compose/{id}/status` posts `{type: string, enum: [start, restart, stop]}`
+    // and takes `request: SetComposeAppStatusRequestBody`. A nullable one is not
+    // measured and keeps its scalar type.
+    if let Some(values) =
+        string_enum_values(schema).filter(|_| schema.enum_values.is_some() && !is_optional(schema))
+    {
+        hoister.out.push(TypeDecl::Enum(build_enum(
+            schema,
+            &own_type_name,
+            values,
+            clean_doc(schema.description.as_deref()),
+        )));
+        let mut body = single_with_override(
+            TypeRef::Named(own_type_name),
+            required,
+            false,
+            true,
+            content_type_override,
+        );
+        work_from_component_example(&mut body, doc, media, schema);
+        return Some(body);
     }
     if let Some(member) = simple_nullable_member(schema) {
         let map = member.reference.is_none() && is_map(member);
@@ -10781,6 +10842,13 @@ fn resolve_request_body(
             return Some(RequestBody::Inline(fields));
         }
     }
+    // A parent that is a union its `discriminator` maps nothing of lends the body
+    // its branches' properties, after the body's own.
+    let lent = lend_union_branches(doc, schema);
+    let (schema, shared_by_branches) = match &lent {
+        Some(lent) => (&lent.schema, lent.repeated.as_slice()),
+        None => (schema, [].as_slice()),
+    };
     let parents_and_inline;
     let mut overridden = Vec::new();
     let mut composed_inline = false;
@@ -10827,6 +10895,15 @@ fn resolve_request_body(
                     }
                 });
             fields = kept;
+            // A property several branches declare is named with the request
+            // prefix, as one several inline members declare is.
+            for field in &mut fields {
+                if shared_by_branches.contains(&field.wire_name) {
+                    field.py_name =
+                        format!("{}_{}", naming::field_name(request_ctx), field.py_name);
+                    field.collision_prefix = None;
+                }
+            }
             // …and so does every type hoisted only for a property it drops: the
             // `orphan-type-emission` measurement's `registerSensor` body declares
             // a `readOnly` inline `calibration` object, and Fern writes no
@@ -10876,8 +10953,15 @@ fn resolve_request_body(
     // an inline array, it carries the content-type header exactly when its schema
     // names or describes itself (see [`inline_container_carries_content_type`]).
     if is_map(schema) {
-        let type_ref = base_type_ref(schema);
-        let convert = type_needs_convert(&type_ref, types);
+        // A value that is an inline object or string enum is declared as
+        // `{Ctx}Value`: Eclipse Ditto's `checkPermissions` maps to objects and
+        // takes `Dict[str, PostApi2CheckPermissionsRequestValue]`, and
+        // docs-privacytracker's flag overrides map to an enum and take
+        // `Dict[str, PostApiFeatureFlagsOverridesRequestValue]`.
+        let type_ref = hoister
+            .hoist_map_value(&own_type_name, schema)
+            .unwrap_or_else(|| base_type_ref(schema));
+        let convert = hoister.needs_convert(&type_ref);
         let mut body = single_with_override(
             type_ref,
             required,
@@ -10891,11 +10975,9 @@ fn resolve_request_body(
         // docs/fern-measurements/handed-off/example-values/map-body-media-example/)
         // and Komga's client-settings saves (`$ref` model values, whose golden
         // passes `"application.key1": ClientSettingGlobalUpdateDto(…)`).
-        if let RequestBody::Single(single) = &mut body {
-            single.example = media_example(doc, media)
-                .map(|example| index_keyed_map_example(example).to_string())
-                .map(BodyExample::Literal);
-        }
+        // Without one it is the schema's own: Dockmesh's `PUT /settings` works its
+        // string map from the example beside the `additionalProperties`.
+        work_from_component_example(&mut body, doc, media, schema);
         return Some(body);
     }
     // An inline array body: a single `request` argument, carrying the JSON content
@@ -10951,16 +11033,20 @@ fn resolve_request_body(
         // array schema's own `example` is the request (measured in
         // docs/fern-measurements/handed-off/example-values/example-value-source/).
         if let RequestBody::Single(single) = &mut body {
-            single.bare_annotation = !is_optional(schema);
+            if !is_optional(schema) {
+                single.converter_annotation = ConverterAnnotation::BareType;
+            }
             single.example = media_example(doc, media)
                 .map(|example| BodyExample::Literal(example.to_string()))
                 .or_else(|| {
-                    // Only over scalar items: nextgen's lab-order tests body
-                    // declares objects through `$ref` and an `example` of them,
-                    // and its golden passes `request=[]`. A `$ref` to a scalar
-                    // component is a scalar item: the Ergo Node API's
+                    // Only over items whose schema is known: nextgen's lab-order
+                    // tests body names its objects through a percent-encoded
+                    // `$ref` that resolves to nothing, and its golden passes
+                    // `request=[]`. The Ergo Node API's
                     // `/blockchain/block/byHeaderIds` declares two `ModifierId`
-                    // strings, and the certified pair passes both.
+                    // strings and VCF's `POST /v1/address-attributes` two
+                    // `ServerAddress` objects, and the certified pair passes both
+                    // of each.
                     let item = items
                         .reference
                         .as_deref()
@@ -10976,24 +11062,37 @@ fn resolve_request_body(
                     schema
                         .example
                         .as_ref()
-                        .filter(|example| scalar_items && example.is_array())
-                        .map(|example| BodyExample::Schema(example.to_string()))
+                        .filter(|example| {
+                            let known_objects = items.reference.is_some()
+                                && item.is_some_and(|item| !item.properties.is_empty());
+                            (scalar_items || known_objects) && example.is_array()
+                        })
+                        .map(|example| {
+                            let example = example.to_string();
+                            if scalar_items {
+                                BodyExample::Schema(example)
+                            } else {
+                                BodyExample::Imported(example)
+                            }
+                        })
                         .or_else(|| {
-                            // Without one, a scalar component item's own example
-                            // is the one item: the Ergo Node API's
-                            // `/utxo/getBoxesBinaryProof` passes
-                            // `TransactionBoxId`'s example.
-                            items
-                                .reference
-                                .as_ref()
-                                .and(item)
-                                .filter(|_| scalar_items)
+                            // Without one, a scalar item's own example is the one
+                            // item, a component's or an inline schema's: the Ergo
+                            // Node API's `/utxo/getBoxesBinaryProof` passes
+                            // `TransactionBoxId`'s example, and SFTPGo's `PUT
+                            // /user/publickeys` the key its inline string item
+                            // declares.
+                            item.filter(|_| scalar_items)
                                 .and_then(schema_example)
                                 .filter(|example| !example.is_array() && !example.is_object())
                                 .map(|example| {
-                                    BodyExample::Schema(
-                                        serde_json::Value::Array(vec![example.clone()]).to_string(),
-                                    )
+                                    let example =
+                                        serde_json::Value::Array(vec![example.clone()]).to_string();
+                                    if items.reference.is_some() {
+                                        BodyExample::Schema(example)
+                                    } else {
+                                        BodyExample::Imported(example)
+                                    }
                                 })
                         })
                 });
@@ -11037,7 +11136,12 @@ fn resolve_request_body(
             single.example = media_example(doc, media)
                 .map(|value| BodyExample::Literal(index_keyed_map_example(value).to_string()))
                 .or_else(|| {
-                    schema_example(schema).map(|value| BodyExample::Schema(value.to_string()))
+                    // An empty object is no example, so Fern's placeholder is
+                    // written: Eclipse Ditto's shared `Value` body declares `{}`
+                    // and its calls pass `request={"key": "value"}`.
+                    schema_example(schema)
+                        .filter(|value| !value.as_object().is_some_and(|value| value.is_empty()))
+                        .map(|value| BodyExample::Schema(value.to_string()))
                 });
         }
         return Some(body);
@@ -11144,6 +11248,73 @@ fn resolve_request_body(
         }
         body
     })
+}
+
+/// Work a body passed whole from the media type's example, else from the
+/// example `schema` declares itself. An empty object is no example of its own, and
+/// a string enum's is unread, its first value being the request. An object's
+/// example keeps its JSON spelling, so a `null` inside it is read back
+/// as no value: Eclipse Ditto's `PATCH …/properties` example unsets `smartMode`.
+/// A map's media example works it whatever the operation answers, as a declared
+/// value over a placeholder (`declared-example-over-placeholder`).
+fn work_from_component_example(
+    body: &mut RequestBody,
+    doc: &OpenApi,
+    media: &crate::openapi::MediaType,
+    schema: &Schema,
+) {
+    let RequestBody::Single(single) = body else {
+        return;
+    };
+    let literal = |example: &serde_json::Value| {
+        if is_object_type(schema) {
+            Some(index_keyed_map_example(example).to_string())
+        } else {
+            example_literal(example)
+        }
+    };
+    single.example = match media_example(doc, media) {
+        Some(example) if is_map(schema) => literal(example).map(BodyExample::Literal),
+        Some(example) => literal(example).map(BodyExample::Imported),
+        None => typed_schema_example(schema)
+            .filter(|_| string_enum_values(schema).is_none())
+            .filter(|example| !example.as_object().is_some_and(serde_json::Map::is_empty))
+            .and_then(literal)
+            .map(BodyExample::Imported),
+    };
+}
+
+/// Whether a map's values are unconstrained: `additionalProperties: true`, or
+/// the empty schema, which says the same (ZenML's `required: false` webhook body
+/// is `additionalProperties: {}`, and Fern takes a required `request`).
+fn admits_any_value(schema: &Schema) -> bool {
+    match &schema.additional_properties {
+        Some(AdditionalProperties::Bool(any)) => *any,
+        Some(AdditionalProperties::Schema(value)) => **value == Schema::default(),
+        None => false,
+    }
+}
+
+/// `schema` without a lone `type: object`.
+fn object_type_dropped(schema: &Schema) -> Schema {
+    let mut untyped = schema.clone();
+    if matches!(&untyped.ty, Some(TypeField::Single(ty)) if ty == "object") {
+        untyped.ty = None;
+    }
+    untyped
+}
+
+/// The inheritance union an `allOf` annotates through one `$ref`, with the
+/// annotation's description.
+fn annotated_inheritance_union<'a>(
+    doc: &'a OpenApi,
+    schema: &'a Schema,
+) -> Option<(&'a Schema, Option<&'a str>)> {
+    let (reference, annotation) =
+        described_all_of_ref(schema).filter(|_| schema.properties.is_empty())?;
+    let target = resolve_ref(doc, reference)?;
+    (is_inheritance_union_base(target) && !unresolvable_mapped_union(target))
+        .then_some((target, annotation))
 }
 
 /// A map body's example as the certified pair reads it: an array example (which
@@ -13480,6 +13651,31 @@ impl InlineHoister<'_> {
         }
     }
 
+    /// The type of a map whose value is an inline object or string enum, that
+    /// value declared as `{name}Value`; `None` for any other map.
+    fn hoist_map_value(&mut self, name: &str, map: &Schema) -> Option<TypeRef> {
+        let Some(AdditionalProperties::Schema(value)) = &map.additional_properties else {
+            return None;
+        };
+        let value_name = format!("{name}Value");
+        if let Some(values) = inline_enum_value(value) {
+            self.out.push(TypeDecl::Enum(build_enum(
+                value,
+                &value_name,
+                values,
+                clean_doc(value.description.as_deref()),
+            )));
+        } else if value.reference.is_none() && is_inline_struct(value) && !is_optional(value) {
+            self.hoist_object(&value_name, value);
+        } else {
+            return None;
+        }
+        Some(TypeRef::Dict(
+            Box::new(TypeRef::Primitive(Prim::Str)),
+            Box::new(TypeRef::Named(value_name)),
+        ))
+    }
+
     /// Whether a type serializes through the convert wrapper — true when it
     /// references a generated object/union, whether a package-root type or one of
     /// the inline types just hoisted.
@@ -13828,6 +14024,74 @@ fn composed_reference_body(schema: &Schema) -> Option<Vec<&str>> {
                 .filter(|_| member.properties.is_empty() && member.all_of.is_none())
         })
         .collect()
+}
+
+/// An inline body with the properties its unmapped union parents lend it.
+struct LentBranches {
+    /// The body, the lent properties after its own and the unions gone from its
+    /// `allOf`.
+    schema: Schema,
+    /// The lent properties more than one branch declares.
+    repeated: Vec<String>,
+}
+
+/// An inline body with properties of its own whose `allOf` names a `oneOf` of
+/// inline objects under a `discriminator` with no `mapping`. Each branch's
+/// properties become the body's, optional unless the body itself requires them;
+/// one several branches declare keeps its first place and takes the last
+/// branch's schema. Froglet's `POST /v1/provider/quotes` is `{properties:
+/// {offer_id, …}, required: [offer_id, requester_id, kind], allOf: [$ref
+/// WorkloadSpec]}`, and the certified pair's `create_quote` requires
+/// `create_quote_request_kind`, typed by the last branch's `confidential_service`
+/// alone: a known Fern bug crozier matches, since the other branches' kinds and
+/// the WASM submission's `module_bytes_hex` cannot be sent
+/// (`inline-body-allof-ref-union-lends-branches`).
+fn lend_union_branches(doc: &OpenApi, schema: &Schema) -> Option<LentBranches> {
+    if schema.properties.is_empty() || schema.one_of.is_some() || schema.any_of.is_some() {
+        return None;
+    }
+    let branches = |member: &Schema| -> Option<Vec<Schema>> {
+        let union = resolve_ref(doc, member.reference.as_deref()?)?;
+        let unmapped = union
+            .discriminator
+            .as_ref()
+            .is_some_and(|discriminator| discriminator.mapping.is_empty());
+        let branches = union.one_of.as_ref().filter(|_| unmapped)?;
+        // A property the union declares beside its branches is not measured
+        // unless a branch restates it.
+        let restated = union.properties.keys().all(|name| {
+            branches
+                .iter()
+                .any(|branch| branch.properties.contains_key(name))
+        });
+        (restated && branches.iter().all(is_inline_struct)).then(|| branches.clone())
+    };
+    let mut lent = schema.clone();
+    let mut repeated = Vec::new();
+    let mut lent_names = std::collections::HashSet::new();
+    let mut lends = false;
+    let mut parents = Vec::new();
+    for member in schema.all_of.iter().flatten() {
+        let Some(branches) = branches(member) else {
+            parents.push(member.clone());
+            continue;
+        };
+        lends = true;
+        for (name, property) in branches.iter().flat_map(|branch| &branch.properties) {
+            if schema.properties.contains_key(name) {
+                continue;
+            }
+            if !lent_names.insert(name.clone()) && !repeated.contains(name) {
+                repeated.push(name.clone());
+            }
+            lent.properties.insert(name.clone(), property.clone());
+        }
+    }
+    lent.all_of = (!parents.is_empty()).then_some(parents);
+    lends.then_some(LentBranches {
+        schema: lent,
+        repeated,
+    })
 }
 
 /// An inline schema with no properties of its own whose `allOf` holds at least
@@ -14595,7 +14859,7 @@ fn single_with_override(
         admits_only_empty_object: false,
         demanded_object: None,
         raw_content: false,
-        bare_annotation: false,
+        converter_annotation: ConverterAnnotation::Argument,
     })
 }
 
@@ -19689,6 +19953,28 @@ impl Builder<'_> {
                         name,
                         module,
                         TypeRef::Dict(Box::new(TypeRef::Primitive(Prim::Str)), Box::new(element)),
+                        docstring,
+                    );
+                    return;
+                }
+                // A string enum written as the value is declared like an object
+                // one: docs-privacytracker's `FeatureFlagsSnapshot` is
+                // `Dict[str, FeatureFlagsSnapshotValue]`.
+                if let Some(values) = inline_enum_value(value) {
+                    let value_name = format!("{name}Value");
+                    self.types.push(TypeDecl::Enum(build_enum(
+                        value,
+                        &value_name,
+                        values,
+                        clean_doc(value.description.as_deref()),
+                    )));
+                    self.push_alias(
+                        name,
+                        module,
+                        TypeRef::Dict(
+                            Box::new(TypeRef::Primitive(Prim::Str)),
+                            Box::new(TypeRef::Named(value_name)),
+                        ),
                         docstring,
                     );
                     return;
@@ -28812,6 +29098,14 @@ fn nullable_lone_inline_string_enum(schema: &Schema) -> Option<&Schema> {
         ..schema.clone()
     };
     lone_inline_string_enum(&lone).map(|_| member)
+}
+
+/// The values of a map's value written as an inline, non-nullable string
+/// `enum`, which Fern declares as a type of its own.
+fn inline_enum_value(value: &Schema) -> Option<Vec<String>> {
+    (value.reference.is_none() && value.enum_values.is_some() && !is_optional(value))
+        .then(|| string_enum_values(value))
+        .flatten()
 }
 
 /// The string values of a string enum schema, if it is one. Public specs sometimes

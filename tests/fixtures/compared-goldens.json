@@ -30,8 +30,20 @@
     "docs/fern-measurements/bodies-responses/multipart-only-body-collision/fern-expected": {},
     "docs/fern-measurements/bodies-responses/multipart-request-name-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/non-component-ref-body/fern-expected": {},
+    "docs/fern-measurements/bodies-responses/nullable-null-member-body/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/bodies-responses/nullable-null-member-body/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-alias-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-bodies-sent/fern-expected": {},
+    "docs/fern-measurements/bodies-responses/request-bodies-typed/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/bodies-responses/request-bodies-typed/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-convert-decision/fern-expected": {},
     "docs/fern-measurements/bodies-responses/request-media-methods-literals/fern-expected": {},
     "docs/fern-measurements/bodies-responses/schemaless-error-media/fern-expected": {},

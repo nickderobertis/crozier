@@ -11133,7 +11133,10 @@ paths:
     get:
       x-fern-sdk-group-name: [internal, metrics]
       x-fern-sdk-method-name: list
-      responses: { "204": { description: "" } }
+      responses:
+        "200":
+          description: ""
+          content: { application/json: { schema: { $ref: "#/components/schemas/Manifest" } } }
   /agents:
     get:
       x-fern-sdk-group-name: [agents]
@@ -11167,7 +11170,10 @@ components:
       properties: { tenant: { type: string } }
 "##,
     );
-    // The one-member union is its member's own model, tagged by a plain enum.
+    // The one-member union is its member's own model, tagged by a plain enum. The
+    // model is declared for the response that returns it: a body alone is spread into
+    // the method's arguments (`docs/fern-measurements/bodies-responses/request-bodies-typed`,
+    // `save_workspace`).
     let manifest = &files["src/acme/types/manifest.py"];
     assert!(
         manifest.contains("class Manifest(UniversalBaseModel):"),
@@ -11178,6 +11184,7 @@ components:
     assert!(files.contains_key("src/acme/types/import_request.py"));
     // `OMIT` follows the `TYPE_CHECKING` block after one blank line.
     let internal = &files["src/acme/internal/client.py"];
+    assert!(internal.contains("type: ManifestType,"), "{internal}");
     assert!(
         internal.contains("MetricsClient\n\nOMIT = typing.cast(typing.Any, ...)"),
         "{internal}"
@@ -17269,6 +17276,14 @@ fn measured_tree_matches(case: &str) {
 #[test]
 fn request_bodies_sent_match_the_measured_tree() {
     measured_tree_matches("bodies-responses/request-bodies-sent");
+}
+
+/// The type, arguments and worked example of a method's request body, one shape per
+/// cause of the `request-bodies-typed` group, and a component spelling "or null" twice.
+#[test]
+fn typed_request_bodies_match_the_measured_tree() {
+    measured_tree_matches("bodies-responses/request-bodies-typed");
+    measured_tree_matches("bodies-responses/nullable-null-member-body");
 }
 
 /// Unions under a property's maps, arrays and bare `const`s, each hoisted under

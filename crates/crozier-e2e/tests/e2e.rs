@@ -640,6 +640,10 @@ mod spec_pool_names_imports_docs;
 /// document written for its shape.
 #[path = "e2e/spec_pool_naming_remote.rs"]
 mod spec_pool_naming_remote;
+/// The `request-bodies-typed` group of the downloaded specs' Fern screen: the type,
+/// arguments and worked example of a request body, over one small document.
+#[path = "e2e/spec_pool_request_bodies.rs"]
+mod spec_pool_request_bodies;
 /// The two causes the spec-pool witness search's final screen found outside its
 /// groups: a path parameter's referenced example beside a success body Fern
 /// reads as none, and a header key beside anonymous operations.

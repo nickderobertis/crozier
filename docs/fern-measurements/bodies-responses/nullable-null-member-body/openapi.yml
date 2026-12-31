@@ -1,0 +1,65 @@
+openapi: 3.1.0
+info:
+  title: Observatory
+  version: 1.0.0
+servers:
+  - url: https://api.example.com
+paths:
+  /telescopes:
+    post:
+      operationId: registerTelescope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Telescope"}
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Telescope"}
+  /telescopes/{id}:
+    get:
+      operationId: getTelescope
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Found
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Telescope"}
+components:
+  schemas:
+    Mount:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string}
+        payload: {type: number}
+    Telescope:
+      type: object
+      required: [name, aperture]
+      properties:
+        name: {type: string}
+        aperture: {type: number}
+        mount:
+          description: The mount, or null for a hand-held one.
+          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/Mount"
+            - type: "null"
+        retired:
+          description: When it was retired.
+          nullable: true
+          type: [string, "null"]
+        reserved:
+          description: Kept for later use.
+          nullable: true
+          type: "null"
+      example:
+        name: Dob
+      examples:
+        - name: Dob
+          aperture: 254

@@ -22,8 +22,12 @@ docs/fern-measurements/bodies-responses/multipart-nullable-array-literals/fern-e
 docs/fern-measurements/bodies-responses/multipart-only-body-collision/fern-expected	crozier-e2e::e2e	bodies_responses::multipart_only_body_collisions_declare_no_model
 docs/fern-measurements/bodies-responses/multipart-request-name-literals/fern-expected	crozier-e2e::e2e	multipart_request_component_name_matches_certified_output_in_both_enum_modes
 docs/fern-measurements/bodies-responses/non-component-ref-body/fern-expected	crozier-e2e::e2e	bodies_responses::unresolved_non_component_body_reference_is_any
+docs/fern-measurements/bodies-responses/nullable-null-member-body/expected-literals/fern-expected	crozier-e2e::e2e	bodies_responses::a_body_with_nullable_null_members_matches_the_pair_in_both_enum_modes
+docs/fern-measurements/bodies-responses/nullable-null-member-body/fern-expected	crozier-e2e::e2e	bodies_responses::a_body_with_nullable_null_members_matches_the_pair_in_both_enum_modes
 docs/fern-measurements/bodies-responses/request-alias-literals/fern-expected	crozier-e2e::e2e	alias_object_request_matches_certified_output_in_both_enum_modes
 docs/fern-measurements/bodies-responses/request-bodies-sent/fern-expected	crozier-e2e::e2e	bodies_responses::request_bodies_are_taken_and_sent_as_the_pair_sends_them
+docs/fern-measurements/bodies-responses/request-bodies-typed/expected-literals/fern-expected	crozier-e2e::e2e	bodies_responses::typed_request_bodies_match_the_pair_in_both_enum_modes
+docs/fern-measurements/bodies-responses/request-bodies-typed/fern-expected	crozier-e2e::e2e	bodies_responses::typed_request_bodies_match_the_pair_in_both_enum_modes
 docs/fern-measurements/bodies-responses/request-convert-decision/fern-expected	crozier-e2e::e2e	bodies_responses::request_conversion_follows_the_body_classification
 docs/fern-measurements/bodies-responses/request-media-methods-literals/fern-expected	crozier-e2e::e2e	named_request_media_match_certified_output_and_canonical_extensions
 docs/fern-measurements/bodies-responses/schemaless-error-media/fern-expected	crozier-e2e::e2e	bodies_responses::error_bodies_read_their_first_declared_media
