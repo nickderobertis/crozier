@@ -68,6 +68,7 @@ crozier-e2e::e2e amazonaws_com_cloudformation_matches_fern_output
 crozier-e2e::e2e amazonaws_com_cloudfront_matches_fern_output
 crozier-e2e::e2e amrc_acs_directory_matches_fern_output
 crozier-e2e::e2e an_absolute_path_item_ref_fetches_its_relative_parameter_sibling
+crozier-e2e::e2e an_exampled_optional_body_used_elsewhere_leaves_the_content_type_to_the_transport
 crozier-e2e::e2e an_object_typed_path_parameter_is_converted_into_the_url_and_documented_by_its_type
 crozier-e2e::e2e anchore_matches_fern_output
 crozier-e2e::e2e andreychh_coopera_matches_fern_output
@@ -126,6 +127,7 @@ crozier-e2e::e2e azion_auth_matches_fern_output
 crozier-e2e::e2e azure_databox_edge_matches_fern_output
 crozier-e2e::e2e azure_databox_management_matches_fern_output
 crozier-e2e::e2e ballerina_optimizely_matches_fern_output
+crozier-e2e::e2e ballerina_paypal_payments_matches_fern_output
 crozier-e2e::e2e barchart_alerting_matches_fern_output
 crozier-e2e::e2e basic_auth_matches_fern_output
 crozier-e2e::e2e benchling_api_v2_alpha_matches_fern_output
@@ -242,6 +244,7 @@ crozier-e2e::e2e chaingateway_io_matches_fern_output
 crozier-e2e::e2e chat_rest_api_matches_fern_output
 crozier-e2e::e2e chrome_webstatus_backend_matches_fern_output
 crozier-e2e::e2e cisco_secure_access_rules_matches_fern_output
+crozier-e2e::e2e claudius_sdk_matches_fern_output
 crozier-e2e::e2e clerk_backend_matches_fern_output
 crozier-e2e::e2e client_class_name_flat_matches_fern
 crozier-e2e::e2e client_class_name_is_configurable_via_the_config_file
@@ -642,6 +645,7 @@ crozier-e2e::e2e fractional_integer_event_stream_refusal_recovers_with_integral_
 crozier-e2e::e2e frankfurter_matches_fern_output
 crozier-e2e::e2e free5gc_namf_communication_matches_fern_output
 crozier-e2e::e2e free5gc_pdu_session_matches_fern_output
+crozier-e2e::e2e froglet_matches_fern_output
 crozier-e2e::e2e ft_aslan_downite_matches_fern_output
 crozier-e2e::e2e full_schema::a_journey_file_without_an_invocation_is_named
 crozier-e2e::e2e full_schema::a_journey_named_nowhere_fails_its_files_inventory
@@ -1070,6 +1074,7 @@ crozier-e2e::e2e langchain_agent_server_matches_fern_output
 crozier-e2e::e2e langevals_matches_fern_output
 crozier-e2e::e2e laposta_matches_fern_output
 crozier-e2e::e2e latere_account_matches_fern_output
+crozier-e2e::e2e latere_apps_matches_fern_output
 crozier-e2e::e2e lattice_admin_matches_fern_output
 crozier-e2e::e2e layout_resolves_flag_then_env_then_generator_then_shared_then_default
 crozier-e2e::e2e letta_matches_fern_output
@@ -1106,6 +1111,7 @@ crozier-e2e::e2e maximo_wxo_integration_matches_fern_output
 crozier-e2e::e2e mcp_handle_matches_fern_output
 crozier-e2e::e2e mcuapi_matches_fern_output
 crozier-e2e::e2e med_anvisa_price_matches_fern_output
+crozier-e2e::e2e mem0_search_matches_fern_output
 crozier-e2e::e2e meow_sci_gatos_sim_matches_fern_output
 crozier-e2e::e2e mermade_openapi_converter_matches_fern_output
 crozier-e2e::e2e mi_music_matches_fern_output
@@ -1130,6 +1136,7 @@ crozier-e2e::e2e mixed_named_request_media_keep_the_single_operation_through_the
 crozier-e2e::e2e mnahkies_openapi_code_generator_e2e_matches_fern_output
 crozier-e2e::e2e mockserver_matches_fern_output
 crozier-e2e::e2e model_field_docs_trim_terminal_line_breaks
+crozier-e2e::e2e mojaloop_connection_manager_matches_fern_output
 crozier-e2e::e2e moonshot_web_api_matches_fern_output
 crozier-e2e::e2e mosip_esignet_matches_fern_output
 crozier-e2e::e2e multiline_parameter_docs_remain_indented
@@ -1357,6 +1364,7 @@ crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::a_self_tagged_union
 crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::a_several_line_operation_description_keeps_its_indentation
 crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::an_all_of_around_one_array_is_that_array
 crozier-e2e::e2e power_pro_v3_matches_fern_output
+crozier-e2e::e2e powerx_capability_matches_fern_output
 crozier-e2e::e2e primitive_default_refusal_recovers_with_declared_types
 crozier-e2e::e2e prisma_cloud_entitlement_matches_fern_output
 crozier-e2e::e2e probe_manifest_accepts_a_valid_differential_pair_and_refusal
@@ -1885,6 +1893,7 @@ crozier-e2e::e2e sibling_comparisons::sibling_comparison_repairs_fail_once_the_o
 crozier-e2e::e2e sigstore_rekor_matches_fern_output
 crozier-e2e::e2e sim_logs_matches_fern_output
 crozier-e2e::e2e sim_tables_matches_fern_output
+crozier-e2e::e2e sinch_contacts_matches_fern_output
 crozier-e2e::e2e single_use_request_component_enums_move_to_tag_types
 crozier-e2e::e2e ska_oso_panel_decision_matches_fern_output
 crozier-e2e::e2e skool_entry_matches_fern_output
@@ -1896,6 +1905,7 @@ crozier-e2e::e2e slurmdb_rest_matches_fern_output
 crozier-e2e::e2e sourcefuse_bpmn_service_matches_fern_output
 crozier-e2e::e2e spaced_operation_id_generates_valid_python
 crozier-e2e::e2e spdustin_nws_api_matches_fern_output
+crozier-e2e::e2e speakeasy_blah_matches_fern_output
 crozier-e2e::e2e spec_pool_allof::a_mapped_variant_takes_the_required_promotion_its_model_declares
 crozier-e2e::e2e spec_pool_allof::a_required_only_allof_member_keeps_the_method_and_its_client
 crozier-e2e::e2e spec_pool_allof::a_required_sole_allof_ref_to_a_nullable_component_is_optional
@@ -2025,6 +2035,24 @@ crozier-e2e::e2e spec_pool_request_bodies::an_optional_body_follows_its_schema
 crozier-e2e::e2e spec_pool_request_bodies::an_unmapped_union_parent_lends_the_body_its_branches
 crozier-e2e::e2e spec_pool_request_bodies::every_journey_has_its_full_schema_twin
 crozier-e2e::e2e spec_pool_request_bodies::sdk_env_full_schema::an_unmapped_union_parent_lends_the_body_its_branches
+crozier-e2e::e2e spec_pool_request_details::a_binary_urlencoded_field_is_bytes
+crozier-e2e::e2e spec_pool_request_details::a_body_shape_is_read_from_its_json_media
+crozier-e2e::e2e spec_pool_request_details::a_component_inside_another_body_does_not_claim_a_path_name
+crozier-e2e::e2e spec_pool_request_details::a_constant_header_counts_as_a_parameter_beside_a_body
+crozier-e2e::e2e spec_pool_request_details::a_fallback_call_reads_no_schema_level_path_example
+crozier-e2e::e2e spec_pool_request_details::a_followed_bare_required_member_requires_nothing_in_a_body
+crozier-e2e::e2e spec_pool_request_details::a_form_field_named_as_a_query_parameter_takes_the_request_prefix
+crozier-e2e::e2e spec_pool_request_details::a_multipart_list_of_a_binary_component_is_repeated
+crozier-e2e::e2e spec_pool_request_details::a_null_member_leaves_the_rest_of_an_example
+crozier-e2e::e2e spec_pool_request_details::a_response_union_of_one_inline_object_is_that_object
+crozier-e2e::e2e spec_pool_request_details::a_tagged_webhook_places_its_payload_with_its_tag
+crozier-e2e::e2e spec_pool_request_details::a_union_body_is_an_alias_only_as_one_reference
+crozier-e2e::e2e spec_pool_request_details::a_vendor_json_composed_body_lists_its_parents_first
+crozier-e2e::e2e spec_pool_request_details::an_array_item_that_is_no_array_takes_its_components_example
+crozier-e2e::e2e spec_pool_request_details::an_encoded_list_of_unknown_items_is_json_text
+crozier-e2e::e2e spec_pool_request_details::an_inline_wrapper_of_one_reference_sends_the_content_type
+crozier-e2e::e2e spec_pool_request_details::an_octet_stream_array_of_files_is_a_list_of_files
+crozier-e2e::e2e spec_pool_request_details::an_optional_array_query_with_an_exampled_item_shows_its_own_array
 crozier-e2e::e2e spec_pool_search_causes::a_header_key_stays_required_beside_anonymous_operations
 crozier-e2e::e2e spec_pool_search_causes::a_path_component_s_example_is_passed_beside_a_body_fern_reads_as_none
 crozier-e2e::e2e spec_pool_search_causes::every_journey_has_its_full_schema_twin
