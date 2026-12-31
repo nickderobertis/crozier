@@ -6,17 +6,18 @@
 //! `reference.md` already passes it as `None`. crozier's docstring passes it
 //! `None` too.
 
-use crate::openapi::{OpenApi, Schema};
+use crate::openapi::{OpenApi, Schema, TypeField};
 
 use super::{
     argument_names, high_level_client, keyword_argument_line, visit_source_schemas, Pair, Region,
 };
 
-/// Whether `property` admits `null`: its own `nullable`, a 3.1 `type` list
-/// naming `null`, a `null` alternative, or the same of the component it
-/// references.
+/// Whether `property` admits `null`: its own `nullable`, a 3.1 `type` that is
+/// `null` (OpenSlack's `priorCheckpoint`) or a list naming it, a `null`
+/// alternative, or the same of the component it references.
 fn nullable(property: &Schema, source: &OpenApi) -> bool {
     property.nullable_at_references()
+        || matches!(&property.ty, Some(TypeField::Single(ty)) if ty == "null")
         || property
             .reference
             .as_deref()

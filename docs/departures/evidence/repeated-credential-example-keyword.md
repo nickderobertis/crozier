@@ -87,3 +87,21 @@ for their literals-mode trees and `relay-station-shared-name`, and
 `reference.md` and four `client.py` files. At the new pair the departure
 applies at `README.md:42`, `reference.md:20` and `src/fern/client.py:67`
 (`twin-key-relay`) or `:64` (`grid-valve-console`).
+
+## A file that holds another departure as well
+
+StudyLife's server document (sha256 prefix `2d733f32`) names two `apiKey` schemes
+`SessionToken` and `ApiKey`, both resolved to `api_key`, and one of its bodies has a
+required nullable `deviceName`. In `src/fern/push/client.py` the stored tree (the
+certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) repeats
+`api_key="YOUR_API_KEY",` in every constructor and also leaves `device_name=None` out of
+a call, so the file does not equal crozier's once the repeats go. The repeat is the
+defect shown above: Python refuses the example as a `SyntaxError`.
+
+The rule then drops the repeated keywords constructor by constructor, and only where
+what is left of Fern's file is a subsequence of crozier's lines. The other line is left
+to `docstring-required-nullable-none`.
+
+The journey
+`comparison_rules::a_repeated_credential_is_explained_beside_a_missing_none_argument`
+holds the rule, with a near miss it reports.

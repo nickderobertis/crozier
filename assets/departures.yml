@@ -44,7 +44,8 @@
     calls in `README.md`, `reference.md` and each client docstring. An argument
     an earlier departure explains (`markdown-omitted-required-argument`,
     `inline-allof-required-override`, `unsatisfied-body-example-arguments`,
-    `docstring-required-nullable-none`) stays that one's.
+    `docstring-required-nullable-none`) stays that one's. A member of a union
+    body that composes such an `allOf` is read for that member's constructor.
   fern: >-
     The call without the property (`client.create_packet(name="name")`), the
     member's requirement lost to the composition.
@@ -116,6 +117,7 @@
     A multipart form part the method annotates bytes (a part referencing a
     binary string component, `file: FormFile` with `FormFile = bytes`), in the
     worked examples of README.md, reference.md and each client.py docstring.
+    Also a part that is a list of such components, annotated List[bytes].
   fern: >-
     The part's string sample (file="file"), a str for the bytes parameter.
   crozier: >-
@@ -502,21 +504,22 @@
   trigger: >-
     A worked example (README.md, reference.md, each client.py docstring) passing
     a multipart form part (an example, or failing one an OpenAPI 3.1
-    examples[0]), a multipart object part's property or a header
-    parameter that declares an example, a parameter's falsy example (its own or
-    its examples map's), a query parameter declaring one on an operation whose
-    success body is not JSON, a path parameter declaring one beside a path
-    parameter whose schema is empty, a oneOf or anyOf property's own example, a
-    list item of an enum whose schema declares an example member, a free-form
-    object property's (or a string or boolean map's) declared OpenAPI 3.1
-    examples[0], a required nullable property's declared OpenAPI 3.1
-    examples[0] where it declares no example, a property an allOf member
-    restates without a type whose referenced parent declares it, inside its
-    own allOf, as a scalar with an example, a multipart body property
-    named with [] whose body example declares an array of strings, the request body
-    example of an operation whose success body is not JSON, or the whole
-    worked call of an operation whose declared body and parameter examples the
-    certified pair's importer declines.
+    examples[0]), a multipart object part's property or a header parameter that
+    declares an example, a parameter's falsy example (its own or its examples
+    map's), a query parameter declaring one on an operation whose success body
+    is not JSON, a path parameter declaring one beside a path parameter whose
+    schema is empty, a oneOf or anyOf property's own example, a list item of an
+    enum whose schema declares an example member, a free-form object property's
+    (or a string or boolean map's) declared OpenAPI 3.1 examples[0], a required
+    nullable property's declared OpenAPI 3.1 examples[0] where it declares no
+    example, a property an allOf member restates without a type whose referenced
+    parent declares it, inside its own allOf, as a scalar with an example, a
+    multipart body property named with [] whose body example declares an array
+    of strings, the request body example of an operation whose success body is
+    not JSON, or the whole worked call of an operation whose declared body and
+    parameter examples the certified pair's importer declines. Where that
+    nullable property is the operation's only argument, the docstring's whole
+    call is read.
   fern: >-
     Its own placeholder: the argument's wire name (label="label",
     survey_ref="X-Survey-Ref"), 1 for an integer, the enum's first member
@@ -566,10 +569,11 @@
   kind: usefulness
   trigger: >-
     A worked example constructing a body field or model field whose schema is a
-    date-time or date string and whose enclosing schema-level object example
-    or request media example gives it an ISO value the YAML document writes
+    date-time or date string and whose enclosing schema-level object example or
+    request media example gives it an ISO value the YAML document writes
     unquoted, which YAML reads as a timestamp or date (the 2000-01-23T04:56:07
-    date-time sentinel excepted).
+    date-time sentinel excepted). The value may also be the property's own
+    example or examples entry.
   fern: >-
     Its date-time placeholder
     (datetime.datetime.fromisoformat("2024-01-15T09:30:00+00:00")), or its date
@@ -718,10 +722,11 @@
   trigger: >-
     A request body property its schema both requires and makes nullable
     (nullable, a type list naming null, or a null alternative), which the
-    generated signature types optional and the worked example gives no value,
-    in a JSON or a form body, under its own argument name or the one it takes
-    beside a parameter of the same name (submit_error_page_request_name):
-    each client.py docstring call of its operation.
+    generated signature types optional and the worked example gives no value, in
+    a JSON or a form body, under its own argument name or the one it takes
+    beside a parameter of the same name (submit_error_page_request_name): each
+    client.py docstring call of its operation. A property whose whole schema is
+    type null is nullable as well.
   fern: >-
     The docstring call leaves the argument out, so the body it sends lacks a
     property the schema requires, while its own reference.md passes it as
@@ -911,11 +916,12 @@
 - id: example-contradicted-union-variant
   kind: fern-defect
   trigger: >-
-    A worked example (README.md, reference.md, each client.py docstring)
-    passing a property typed by an undiscriminated oneOf or anyOf of
-    components (or whose array items are), where a value the document declares
-    for that property (or one of its items) omits a property one alternative
-    requires and holds every property another requires.
+    A worked example (README.md, reference.md, each client.py docstring) passing
+    a property typed by an undiscriminated oneOf or anyOf of components (or
+    whose array items are), where a value the document declares for that
+    property (or one of its items) omits a property one alternative requires and
+    holds every property another requires. A union with a discriminator none of
+    whose mapped values the declared value gives is read the same way.
   fern: >-
     The alternative the declared value contradicts, with the required property
     the value omits invented (desired_state=ComponentTcpUdpDesiredState(
@@ -1232,18 +1238,21 @@
 - id: markdown-omitted-required-argument
   kind: fern-defect
   trigger: >-
-    A worked call in README.md or reference.md whose method requires an
-    argument (Webflow's `collections.items.create_item`, `request:
+    A worked call in README.md or reference.md whose method requires an argument
+    (Webflow's `collections.items.create_item`, `request:
     CreateItemItemsRequestBody`, a `oneOf` body) that the method's client.py
-    docstring passes but the Markdown call leaves out.
+    docstring passes but the Markdown call leaves out. Also the docstring call
+    itself where it leaves a required query parameter or body out, as it does
+    for a download, including a call left without any argument.
   fern: >-
     The call without that argument
     (`client.collections.items.create_item(collection_id="580e…")`), and
     without the import the argument's value needs.
   crozier: >-
     The call passing the argument as the docstring works it
-    (`request=SingleItem(is_archived=False, …)`), with the import of the
-    types it constructs. Every other argument and line of the block is Fern's.
+    (`request=SingleItem(is_archived=False, …)`), with the import of the types
+    it constructs. Every other argument and line of the block is Fern's. An
+    import line both sides hold names the omitted values' types as well.
   reason: >-
     Binding Fern's documented call to the generated signature raises TypeError
     for the missing required keyword argument, so the example does not match
@@ -1259,7 +1268,8 @@
     such an allOf alias (followed to the end of its alias chain, whose example
     is the one passed), is a oneOf or anyOf whose first member is a $ref
     declaring a scalar example, or is an array over $ref items with a
-    parameter-level array example.
+    parameter-level array example. The example may stand on a member of the
+    referenced component's allOf, and on the $ref items of an array.
   fern: >-
     Passes the optional argument with that declared value (sort="created_at
     desc", entity_type=["http://pcdm.org/models#Collection"]).
@@ -1384,6 +1394,24 @@
     placeholder validates and is sent as the declared value.
   evidence: docs/departures/evidence/non-string-client-header-example.md
 
+- id: none-variant-snippet-name
+  kind: fern-defect
+  trigger: >-
+    A worked example in `README.md` or `reference.md` constructing the wrapper
+    class of a discriminated union's variant whose discriminant value reads as
+    the Python keyword `None` (`none`), imported from the package.
+  fern: >-
+    The class under a name the package does not define, escaped a second time
+    (`CollectorApiDatastoreConfigAuthentication_None_`), in the import and the
+    constructor call.
+  crozier: >-
+    The class's own name (`CollectorApiDatastoreConfigAuthentication_None`), as
+    the types module declares and exports it and as each client docstring
+    writes it.
+  reason: >-
+    The example does not match the generated code: importing the name Fern's
+    snippet imports raises `ImportError`, so the snippet cannot run at all.
+  evidence: docs/departures/evidence/none-variant-snippet-name.md
 - id: nullable-items-docs
   kind: fern-defect
   trigger: >-
@@ -1598,6 +1626,28 @@
     schema rejects it; the replacement satisfies every constraint of it.
   evidence: docs/departures/evidence/pattern-narrowed-enum-example.md
 
+- id: range-success-binary-response
+  kind: fern-defect
+  trigger: >-
+    An operation whose only success response is the range `2XX`, answering a
+    binary body (`application/octet-stream`): its methods in `client.py` and
+    `raw_client.py`, `raw_client.py`'s `contextlib` import, and its heading in
+    `reference.md`.
+  fern: >-
+    A method returning `None` that discards the body it received
+    (`HttpResponse(response=_response, data=None)`), although the pair types a
+    JSON body declared under the same `2XX` range and streams the same binary
+    body declared under `200`.
+  crozier: >-
+    The streaming method both sides write for `200`: it yields the response's
+    bytes (`typing.Iterator[bytes]`) and takes the same arguments.
+  reason: >-
+    The specification declares the file the operation answers with, and the
+    generated client offers no way to read it: called against a server
+    answering `file bytes`, Fern's method returns `None` where crozier's
+    yields the bytes. A download method that throws the download away has no
+    other reading, as the pair's own output for `200` shows.
+  evidence: docs/departures/evidence/range-success-binary-response.md
 - id: read-only-request-example-field
   kind: usefulness
   trigger: >-
@@ -1834,10 +1884,11 @@
   kind: fern-defect
   trigger: >-
     Two credentials that resolve to one constructor parameter: two header
-    `apiKey` schemes naming the same `X-Api-Key` header, two whose headers
-    stem to one name (`X-API-KEY` and `API-KEY`), or a bearer scheme whose
+    `apiKey` schemes naming the same `X-Api-Key` header, two whose headers stem
+    to one name (`X-API-KEY` and `API-KEY`), or a bearer scheme whose
     `x-fern-token-variable-name` is `apiKey` beside such a header scheme:
-    `README.md`, `reference.md` and every `client.py`.
+    `README.md`, `reference.md` and every `client.py`. A file another departure
+    also touches is recognised by its constructors alone.
   fern: >-
     Client constructor examples passing the shared keyword twice
     (`FernApi(api_key="YOUR_API_KEY", api_key="YOUR_API_KEY", ...)`).
@@ -1874,7 +1925,10 @@
 
 - id: request-alias-reference-parameters
   kind: fern-defect
-  trigger: An aliased or retained shared object JSON body is flattened into method arguments but reference.md advertises a whole request argument.
+  trigger: >-
+    An aliased or retained shared object JSON body is flattened into method
+    arguments but reference.md advertises a whole request argument. Another
+    parameter of the method may stand between the flattened fields.
   fern: The reference parameter is request with the model or alias type, although the generated method has no request argument.
   crozier: The reference lists the actual flattened arguments and their types and descriptions; generated code and usage examples remain matched.
   reason: Binding the advertised request argument to the actual generated signature raises an unexpected-keyword error. The correction documents the arguments the method accepts.
@@ -2295,10 +2349,11 @@
   kind: richer-documentation
   trigger: >-
     An operation whose successful responses answer only text/* content or a
-    binary download (application/octet-stream, application/pdf, an image,
-    audio or video type), with an optional query parameter whose parameter or
-    schema declares an example: the worked examples of README.md, reference.md
-    and each client.py docstring.
+    binary download (application/octet-stream, application/pdf, an image, audio
+    or video type), with an optional query parameter whose parameter or schema
+    declares an example: the worked examples of README.md, reference.md and each
+    client.py docstring. The example may stand on the component the parameter's
+    schema refers to.
   fern: >-
     The call passing only the required arguments, since Fern builds no example
     from the document for a text/* or binary success body.
@@ -2388,7 +2443,8 @@
     Its date-time placeholder
     (datetime.datetime.fromisoformat("2024-01-15T09:30:00+00:00")) or the
     parameter's name for a required parameter, and an optional parameter's
-    declared example left out of the call.
+    declared example left out of the call. A required date parameter takes its
+    date placeholder (datetime.date.fromisoformat("2023-01-15")).
   crozier: >-
     The declared timestamp, as the call's datetime
     (datetime.datetime.fromisoformat("2031-04-02T08:15:00+00:00")) or string
@@ -2412,7 +2468,8 @@
   crozier: >-
     An optional one, request: typing.Optional[typing.Dict[str, typing.Any]] =
     None (typing.Optional[...] in the docstring and the reference.md row); the
-    worked calls and every other byte are retained.
+    worked calls and every other byte are retained. Where the longer annotation
+    passes the line limit, the signature takes one parameter a line.
   reason: >-
     The document says the body may be left out (uptimerobot describes it as an
     optional empty body), and crozier lets the call leave it out. Kept by the
@@ -2423,21 +2480,22 @@
 - id: unsatisfied-body-example-arguments
   kind: fern-defect
   trigger: >-
-    A JSON or form request body, or an object a body's worked value
-    constructs, whose schema demands more of a call than its required
-    properties — a `minProperties` its required properties do not meet, a
-    `oneOf` or `anyOf` each of whose alternatives requires properties, a
-    required form body with no required field, or a body Fern types free-form
-    that requires properties — or an object whose worked value satisfies
-    several alternatives of such a `oneOf`, or the first alternative of a
-    `oneOf` of open objects requiring nothing, which `{}` satisfies all at
-    once, or an object whose `if` names nothing but `properties` and whose
-    `then` requires names, or the model of an inline `oneOf` or `anyOf`
-    branch declaring, without requiring it, a property the union's parent
-    requires, or a discriminated-union value of a declared object example
-    that several alternatives accept and one fewer property leaves exactly
-    one accepting, in the worked calls of `README.md`, `reference.md` and each
-    client docstring. The comparison has the parsed source document.
+    A JSON or form request body, or an object a body's worked value constructs,
+    whose schema demands more of a call than its required properties — a
+    `minProperties` its required properties do not meet, a `oneOf` or `anyOf`
+    each of whose alternatives requires properties, a required form body with no
+    required field, or a body Fern types free-form that requires properties — or
+    an object whose worked value satisfies several alternatives of such a
+    `oneOf`, or the first alternative of a `oneOf` of open objects requiring
+    nothing, which `{}` satisfies all at once, or an object whose `if` names
+    nothing but `properties` and whose `then` requires names, or the model of an
+    inline `oneOf` or `anyOf` branch declaring, without requiring it, a property
+    the union's parent requires, or a discriminated-union value of a declared
+    object example that several alternatives accept and one fewer property
+    leaves exactly one accepting, in the worked calls of `README.md`,
+    `reference.md` and each client docstring. The comparison has the parsed
+    source document. An alternative inside a component's own allOf demands its
+    properties of that component's constructor alone.
   fern: >-
     The call passing only the body's required fields, or the bare call where
     it has none (zoonk's `client.account.update_current_user()` for
@@ -2469,27 +2527,27 @@
     other fields until `minProperties` is met, then the first field of a
     required form that would be empty, each written as the field's own worked
     value, with the import of any type those values construct; a model whose
-    fields satisfy several alternatives of a `oneOf` keeping the first
-    satisfied one's, without each field only a later one requires and the
-    import of a type only that field constructed; the first alternative of a
-    `oneOf` of open objects passing the first property every other
-    alternative declares with another type (`value=["msc:g0"]`, a list where
-    the second takes a string); and for a free-form body, an object of the
-    body's required properties and its first alternative's, each valued by
-    its own valid example or its shape, and for a free-form body property
-    the same, a required name it declares nowhere valued by itself; and for
-    a required `Optional[Any]` body, `request` passed Fern's
-    `{"key": "value"}` placeholder, beside the container path parameter
-    `list-path-parameter-example` passes in the same Markdown call; and the
-    `else`'s required names where the call lacks a name the `if` requires,
-    and a properties-only `if`'s `then`'s required names where the call
-    passes none of the names the `if` reads; the property a union's parent
+    fields satisfy several alternatives of a `oneOf` keeping the first satisfied
+    one's, without each field only a later one requires and the import of a type
+    only that field constructed; the first alternative of a `oneOf` of open
+    objects passing the first property every other alternative declares with
+    another type (`value=["msc:g0"]`, a list where the second takes a string);
+    and for a free-form body, an object of the body's required properties and
+    its first alternative's, each valued by its own valid example or its shape,
+    and for a free-form body property the same, a required name it declares
+    nowhere valued by itself; and for a required `Optional[Any]` body, `request`
+    passed Fern's `{"key": "value"}` placeholder, beside the container path
+    parameter `list-path-parameter-example` passes in the same Markdown call;
+    and the `else`'s required names where the call lacks a name the `if`
+    requires, and a properties-only `if`'s `then`'s required names where the
+    call passes none of the names the `if` reads; the property a union's parent
     requires, on its branch's model; the first member's tag alone
-    (`request={"kind": "parcel"}`) for a free-form body that is a
-    discriminated `oneOf` of members requiring nothing, where exactly one
-    accepts it; and a declared union value without the first property whose
-    absence leaves exactly one alternative accepting it. Every other argument and line
-    is retained.
+    (`request={"kind": "parcel"}`) for a free-form body that is a discriminated
+    `oneOf` of members requiring nothing, where exactly one accepts it; and a
+    declared union value without the first property whose absence leaves exactly
+    one alternative accepting it. Every other argument and line is retained. An
+    added argument's imports are its own departure lines however they are laid
+    out: a parenthesised import, or `import datetime` for a date.
   reason: >-
     An example the API rejects is a defect under the defect rule: Fern's call
     sends `{}` to a body that must hold a property, or no body at all where
@@ -2525,7 +2583,8 @@
     A discriminated union whose mapping names a oneOf or anyOf of references
     with no discriminator of its own, which the wrapper holds whole in value,
     where `exclusive-union-example-member` takes no other member in its place:
-    the worked examples of README.md and reference.md.
+    the worked examples of README.md and reference.md. So is a member that is a
+    plain string, number or array component.
   fern: >-
     The wrapper constructed with an empty argument under the mapping value as
     keyword (SurveyEntry_Level(level=,)).

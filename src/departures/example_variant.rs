@@ -88,9 +88,11 @@ fn example_objects(source: &OpenApi) -> Vec<&serde_json::Map<String, serde_json:
     out
 }
 
-/// A union's component alternatives, each with its merged required names.
+/// A union's component alternatives, each with its merged required names. A
+/// `oneOf` with a discriminator is typed by its tag; an `anyOf` with one is not
+/// (pandadoc's `recipients` items).
 fn alternatives(source: &OpenApi, union: &Schema) -> Vec<(String, BTreeSet<String>)> {
-    if union.discriminator.is_some() {
+    if union.discriminator.is_some() && union.any_of.is_none() {
         return Vec::new();
     }
     union
@@ -295,15 +297,24 @@ pub(super) fn region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     }
     // Every switched constructor is accounted for: the imports it moved
     // remain, in a file whose Fern side constructs a contradicted alternative.
-    let contradicted = (0..pair.fern.len()).any(|i| {
-        opener(pair.fern, i)
-            .is_some_and(|(_, keyword, item, class)| names(keyword, item, class, None))
-    });
-    if !contradicted {
-        return Ok(None);
-    }
+    // Another example of the file may import a type for another departure.
+    let contradicted = |at: usize| {
+        let end = (at..pair.fern.len())
+            .find(|index| {
+                let line = pair.fern[*index].trim();
+                line == "```" || line == "\"\"\""
+            })
+            .unwrap_or(pair.fern.len());
+        (at..end).any(|i| {
+            opener(pair.fern, i)
+                .is_some_and(|(_, keyword, item, class)| names(keyword, item, class, None))
+        })
+    };
     for (removed, added, next_fern, next_crozier) in runs {
-        if import_run(pair.fern, &removed) && import_run(pair.crozier, &added) {
+        if contradicted(removed.first().copied().unwrap_or(next_fern))
+            && import_run(pair.fern, &removed)
+            && import_run(pair.crozier, &added)
+        {
             return Ok(Some(Region {
                 fern: removed
                     .first()

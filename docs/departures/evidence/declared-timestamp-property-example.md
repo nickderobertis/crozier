@@ -85,3 +85,17 @@ Both dates are ISO full-dates and so valid for `format: date`. A quoted value,
 a property that is not `format: date`, or any other date is still a
 difference. `a_request_media_example_s_unquoted_date_is_kept_for_its_date_property`
 in `src/departures/declared_values.rs` holds the case.
+
+## The property's own example, and media examples
+
+Three documents declare the value elsewhere: on the property itself (sha256 prefix
+`703a5244`, Sundsvall's care-management API), as a date-time inside a request media
+type's example (`c587fc36`, VeriWorkly), and as a date inside a named media example
+(`43cecbc3`, `pickupDate`). Their stored trees (the certified pair, Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0) write the placeholders above. The value crozier writes is the
+declared one, by the same ruling, and the rule accepts it only where the document
+declares that value for a property of that name.
+
+The journey
+`comparison_rules::a_declared_timestamp_is_explained_wherever_the_document_gives_it`
+holds the rule, with a near miss it reports.

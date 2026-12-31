@@ -49,3 +49,16 @@ example (a declared one is `optional-lowered-required-query-array-example`).
 `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
 `crozier compare`, beside an unrelated difference in the same file that still
 mismatches; its `sdk_env_full_schema` twin validates every call.
+
+## An import the argument joins
+
+Amazon Redshift's document (sha256 prefix `9cadf958`, literals mode) answers `text/xml`
+and requires query arrays of models. The stored tree (the certified pair, Fern CLI
+5.216.0 / fern-python-sdk 5.42.0) leaves the argument out under `from fern import
+AsyncFernApi`; crozier's import also names the item's model, in parentheses. The rule
+drops the names only the argument uses and folds the import back to one line where that
+is how it would then be written.
+
+The journey
+`comparison_rules::a_required_query_array_of_models_is_explained_with_its_import` holds
+the rule, with a near miss it reports.

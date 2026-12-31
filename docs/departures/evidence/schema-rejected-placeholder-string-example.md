@@ -47,3 +47,15 @@ line only where the two lines differ in literals alone, Fern's literal is the
 placeholder, a string schema the document declares rejects it, and crozier's
 is the value the repair chooses for that schema. Its negative regressions are
 those of `each_rejected_example_rule_accounts_for_its_repair_and_nothing_else`.
+
+## A list of several items that wraps
+
+A regrading form (sha256 prefix `a9e34d23`) takes `ids`, an array of UUIDs. The stored
+tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) works `ids=["ids",
+"ids"]` on one line, and each item fails its schema (`'ids' is not a 'uuid'`). crozier's
+two UUIDs pass the line limit and stand one a line. The rule reads a wrapped list of any
+length, item against item.
+
+The journey
+`comparison_rules::a_rejected_list_of_several_items_is_explained_where_it_wraps` holds
+the rule, with a near miss it reports.

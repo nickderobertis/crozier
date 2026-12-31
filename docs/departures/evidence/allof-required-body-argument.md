@@ -42,3 +42,22 @@ The journey `a_property_required_through_all_of_is_passed` in
 `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` holds it through
 `crozier compare`, beside an unrelated difference in the same file that still
 mismatches; its `sdk_env_` twin validates every documented call.
+
+## A union member's own `allOf`
+
+The shift exchange documents (sha256 prefixes `356c4f64` and `9446af8a`) post a union
+whose member `RegularShiftExchangePost` requires `shift_a_id` and `shift_b_id` through
+its `allOf`. The stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk
+5.42.0) works `request=RegularShiftExchangePost(comment="Lorem ipsum dolor sit amet")`.
+Validated against the component:
+
+```text
+{comment}  'shift_a_id' is a required property; 'shift_b_id' is a required property
+```
+
+crozier's call passes both. The names are accepted only inside that member's
+constructor.
+
+The journey
+`comparison_rules::a_union_members_all_of_requirement_is_passed_to_that_member` holds
+the rule, with a near miss it reports.

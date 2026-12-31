@@ -65,3 +65,17 @@ admits as added.
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at
 the current certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+## `format: date` parameters
+
+The same YAML reading loses a date. Billingo's API (sha256 prefix `a7da6852`) and the
+shift-planning document `356c4f64` declare optional `format: date` query parameters with
+unquoted examples, which the stored trees (the certified pair, Fern CLI 5.216.0 /
+fern-python-sdk 5.42.0) leave out; Sundsvall's billing data collector (`cfe7ba3b`)
+declares the required `startDate` and `endDate` with `example: 2024-01-01`, for which
+its stored tree writes `datetime.date.fromisoformat("2023-01-15")`. crozier passes the
+declared date, by the same ruling. The rule accepts it only where the source document
+gives that date for a parameter of that name.
+
+The journey `comparison_rules::an_unquoted_date_parameter_keeps_its_declared_date` holds
+the rule, with a near miss it reports.

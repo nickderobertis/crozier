@@ -21,6 +21,7 @@ use serde::Deserialize;
 
 mod allof_parents;
 mod client_package;
+mod closed_empty;
 mod cyclic_aliases;
 mod datetime_const;
 mod declared_examples;
@@ -28,11 +29,13 @@ mod declared_values;
 mod enum_members;
 mod example_variant;
 mod kept_types;
+mod none_variant;
 mod nullable_variant_example;
 mod object_union_argument;
 mod omitted_required_argument;
 mod optional_array_body;
 mod quoted_names;
+mod range_success;
 mod read_only;
 mod rejected_examples;
 mod required_nullable;
@@ -329,6 +332,11 @@ struct DemandedArguments {
     /// a model constructor satisfying the first may leave them out
     /// ([`crate::example_values::BodyDemands::surplus`]).
     exclusive: BTreeSet<String>,
+    /// The names only an alternative of a component's own schema demands, each
+    /// with the component's class: that class's constructor alone may add them
+    /// (prl-harvester's `Institution`, whose `allOf` holds an `anyOf` of
+    /// `email`, `phone` and `webContact`).
+    alternative: BTreeSet<(String, String)>,
 }
 
 /// What a rule may consult about the two trees a file pair belongs to: the
@@ -542,6 +550,26 @@ impl Context {
     fn required_parameters(&self) -> &RequiredParameters {
         self.required_parameters
             .get_or_init(|| required_method_parameters(self))
+    }
+
+    /// The source document lowered as generation lowers it, for the rules that
+    /// need the names it gives methods and models. The fixed package and client
+    /// names do not reach those. `None` without a source document.
+    fn source_ir(&self) -> std::sync::Arc<Option<crate::ir::Ir>> {
+        self.derived("source_ir", || {
+            let source = self.source_document.as_ref()?;
+            let config = crate::config::GenerateConfig::new(
+                std::path::PathBuf::new(),
+                std::path::PathBuf::new(),
+                Some("parity".into()),
+                Some("parity".into()),
+                Some("ParityClient".into()),
+                crate::settings::ExtraFields::Allow,
+                &source.info.title,
+            )
+            .ok()?;
+            Some(crate::ir::build(source, &config))
+        })
     }
 
     /// The two trees' `client.py` modules, read from the roots on first use.
@@ -835,10 +863,26 @@ impl Context {
                     out.extend(arms.cloned());
                 }
             }
+            let mut alternative = BTreeSet::new();
+            for (component, schema) in schemas {
+                let (demands, declared) =
+                    crate::example_values::BodyDemands::of(schema, schemas, false, false);
+                let class = crate::naming::class_name(component);
+                alternative.extend(
+                    demands
+                        .arms
+                        .iter()
+                        .flatten()
+                        .filter(|name| !declared.contains(name))
+                        .flat_map(|name| spellings(name))
+                        .map(|name| (class.clone(), name)),
+                );
+            }
             DemandedArguments {
                 body: out,
                 model,
                 exclusive,
+                alternative,
             }
         })
     }
@@ -1174,6 +1218,8 @@ struct RequestExampleContext {
     /// Every raw-client method parameter annotated `bytes`, directly, as an
     /// `Optional` of it, or through an alias chain ending in it (`FormFile`).
     bytes_parameters: BTreeSet<String>,
+    /// Every one annotated a list of those (`files: typing.List[IFormFile]`).
+    bytes_list_parameters: BTreeSet<String>,
     /// Every module-level alias crozier writes (`StringList = typing.List[str]`),
     /// by name, to its target.
     aliases: std::collections::BTreeMap<String, String>,
@@ -1435,6 +1481,26 @@ fn request_example_context<'a>(
         }
         false
     };
+    let lists_bytes = |annotation: &str| {
+        let annotation = annotation
+            .strip_prefix("typing.Optional[")
+            .and_then(|inner| inner.strip_suffix(']'))
+            .unwrap_or(annotation);
+        let list = out.resolve_alias(annotation);
+        ["typing.List[", "typing.Sequence["].iter().any(|list_of| {
+            list.strip_prefix(list_of)
+                .and_then(|inner| inner.strip_suffix(']'))
+                .is_some_and(resolves_to_bytes)
+        })
+    };
+    let bytes_list_parameters = sources
+        .iter()
+        .filter(|(rel, _)| *rel == "raw_client.py" || rel.ends_with("/raw_client.py"))
+        .flat_map(|(_, text)| generated_method_parameters(text).into_values().flatten())
+        .filter(|(_, parameter)| lists_bytes(&parameter.annotation))
+        .map(|(name, _)| name)
+        .collect();
+    out.bytes_list_parameters = bytes_list_parameters;
     for (rel, text) in sources
         .iter()
         .filter(|(rel, _)| *rel == "raw_client.py" || rel.ends_with("/raw_client.py"))
@@ -2062,10 +2128,30 @@ fn binary_json_body_example(pair: &Pair<'_>) -> Result<Option<Region>, String> {
 /// `binary-form-part-example`: a worked call's argument for a form part the
 /// method annotates `bytes` (`file: FormFile`, `FormFile = bytes`), where Fern
 /// passes its string sample (`file="file",`) and crozier the same sample as
-/// bytes (`file=b"file",`).
+/// bytes (`file=b"file",`); and the same for the one item of a part that is a
+/// list of them (`files=[b"files"],`, or `b"files"` on its own line under
+/// `files=[`).
 fn binary_form_part_example_line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
     if !(DOCS_FILES.contains(&pair.rel) || pair.rel.ends_with("client.py")) {
         return false;
+    }
+    if pair
+        .context
+        .request_examples()
+        .bytes_list_parameters
+        .iter()
+        .any(|name| {
+            let item = format!("b\"{name}\"");
+            let written = crozier.trim_start();
+            fern == crozier.replacen(&item, &item[1..], 1)
+                && (written == format!("{name}=[{item}],")
+                    || written.trim_end_matches(',') == item
+                        && pair.crozier.windows(2).any(|lines| {
+                            lines[1] == crozier && lines[0].trim_start() == format!("{name}=[")
+                        }))
+        })
+    {
+        return true;
     }
     let argument = crozier.trim_start();
     let indent = &crozier[..crozier.len() - argument.len()];
@@ -2413,6 +2499,8 @@ fn alias_reference_parameters(pair: &Pair<'_>) -> Result<Option<Region>, String>
             let mut seen = BTreeSet::new();
             let mut path_shared = BTreeSet::new();
             let mut range: Option<std::ops::Range<usize>> = None;
+            // The parameters the method takes between the flattened fields.
+            let mut between: Vec<&str> = Vec::new();
             let mut valid = true;
             for &(first, last) in actual {
                 let Some((name, annotation, close, _)) =
@@ -2462,9 +2550,23 @@ fn alias_reference_parameters(pair: &Pair<'_>) -> Result<Option<Region>, String>
                     || pair.crozier[first + 3..close].join("\n") != expected
                     || !seen.insert(field.to_string())
                     || range.as_ref().is_some_and(|previous| {
-                        pair.crozier[previous.end..first]
+                        let gap = previous.end..first;
+                        let blocks = actual
                             .iter()
-                            .any(|line| !line.trim().is_empty())
+                            .filter(|(start, _)| gap.contains(start))
+                            .cloned()
+                            .collect::<Vec<_>>();
+                        between.extend(
+                            blocks
+                                .iter()
+                                .flat_map(|(start, end)| &pair.crozier[*start..*end]),
+                        );
+                        gap.clone().any(|index| {
+                            !pair.crozier[index].trim().is_empty()
+                                && !blocks
+                                    .iter()
+                                    .any(|(start, end)| (*start..*end).contains(&index))
+                        })
                     })
                 {
                     valid = false;
@@ -2498,8 +2600,15 @@ fn alias_reference_parameters(pair: &Pair<'_>) -> Result<Option<Region>, String>
                         })
                         .last()
                         .unwrap_or(0);
+                    // A parameter standing between them (`write_file`'s query
+                    // `dependencies`, after its required field) follows Fern's
+                    // `request` unchanged.
+                    let moved_end = end + moved;
+                    if pair.fern.get(moved_end..moved_end + between.len()) != Some(&between) {
+                        continue;
+                    }
                     return Ok(Some(Region {
-                        fern: start..end + moved,
+                        fern: start..moved_end + between.len(),
                         crozier: crozier.start - moved..crozier.end,
                     }));
                 }
@@ -2884,7 +2993,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 111] = [
+pub const RULE_IDS: [&str; 113] = [
     "alias-quoted-forward-names",
     "allof-required-body-argument",
     "anyof-path-param-schema-example",
@@ -2944,6 +3053,7 @@ pub const RULE_IDS: [&str; 111] = [
     "multipart-related-content-type",
     "nested-discriminator-flat-wire",
     "non-string-client-header-example",
+    "none-variant-snippet-name",
     "nullable-items-docs",
     "nullable-map-value-declared",
     "nullable-object-variant-example",
@@ -2954,6 +3064,7 @@ pub const RULE_IDS: [&str; 111] = [
     "optional-lowered-required-query-array-example",
     "optional-raw-body-example-argument",
     "pattern-narrowed-enum-example",
+    "range-success-binary-response",
     "read-only-request-example-field",
     "readme-abbreviated-call-arguments",
     "readme-client-class-casing",
@@ -3068,6 +3179,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "collapsed-anyof-property-description" => Rule {
+            region: Some(aliased_collapsed_anyof_description),
             line: Some(collapsed_anyof_property_description),
             added_at: Some(collapsed_anyof_property_description_line),
             ..none
@@ -3115,6 +3227,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "unrequired-typeless-object-body-optional" => Rule {
+            region: Some(optional_array_body::typeless_object_body_signature),
             line: Some(kept_types::unrequired_typeless_object_body_optional),
             ..none
         },
@@ -3133,6 +3246,7 @@ pub fn rule(id: &str) -> Option<Rule> {
             ..none
         },
         "text-response-optional-query-examples" => Rule {
+            region: Some(declared_values::text_response_call),
             added: Some(text_response_optional_query_examples),
             ..none
         },
@@ -3163,6 +3277,16 @@ pub fn rule(id: &str) -> Option<Rule> {
         },
         "nullable-object-variant-example" => Rule {
             region: Some(nullable_variant_example::region),
+            ..none
+        },
+        "none-variant-snippet-name" => Rule {
+            line: Some(none_variant::line),
+            ..none
+        },
+        "range-success-binary-response" => Rule {
+            region: Some(range_success::region),
+            line: Some(range_success::heading),
+            added_at: Some(range_success::import),
             ..none
         },
         "closed-empty-object-example" => Rule {
@@ -3968,8 +4092,8 @@ fn nested_wire_examples(
 
 /// `wrapped-union-member-docs-example`: in `README.md` or `reference.md`, Fern's
 /// file is crozier's once each worked example of a wrapper whose mapping target
-/// is a union of references without a discriminator of its own is written
-/// Fern's way: `Wrapper(` and its closing line kept, the `value=` argument
+/// is a union of references without a discriminator of its own, or a plain
+/// scalar or array, is written Fern's way: `Wrapper(` and its closing line kept, the `value=` argument
 /// between them replaced by the empty `<tag>=,` Fern writes. The wrappers are
 /// read off the source document, and a union target that declares its own
 /// discriminator is `nested-discriminator-flat-wire`'s instead. The region is
@@ -3999,7 +4123,16 @@ fn wrapped_union_member_docs_example(pair: &Pair<'_>) -> Result<Option<Region>, 
                     .is_some_and(|members| {
                         members.len() > 1 && members.iter().all(|member| member.reference.is_some())
                     });
-            if inner.discriminator.is_none() && inner.properties.is_empty() && union_of_references {
+            // A plain string, number or array component is held in `value` too:
+            // FlexMeasures' `quantity_string: Quantity`.
+            let scalar_or_array = !matches!(
+                inner.ty.as_ref().and_then(|ty| ty.primary()),
+                None | Some("object")
+            );
+            if inner.discriminator.is_none()
+                && inner.properties.is_empty()
+                && (union_of_references || scalar_or_array)
+            {
                 wrappers.push((
                     format!(
                         "{}_{}",
@@ -4027,10 +4160,14 @@ fn wrapped_union_member_docs_example(pair: &Pair<'_>) -> Result<Option<Region>, 
     Ok(differing_window(pair.fern, pair.crozier))
 }
 
+/// The columns a `reference.md` constructor fits on one line in.
+const REFERENCE_WIDTH: usize = 80;
+
 /// Rewrite every one-line `wrapper(value=…)` construct of `lines` into Fern's
 /// three-line `wrapper(` / `<keyword>=,` / `)` form. Whether any was rewritten.
-/// Only the one-line form is the certified tree's (`tidepool-survey-log`); an
-/// exploded wrapper is left alone, so its file still fails.
+/// Beside it, crozier's own three-line form `wrapper(` / `value=…` / `)` is read
+/// where the one line would pass the reference's [`REFERENCE_WIDTH`]; a wrapper
+/// exploded for any other reason is left alone, so its file still fails.
 fn empty_wrapped_arguments(lines: &mut Vec<String>, wrapper: &str, keyword: &str) -> bool {
     let open = format!("{wrapper}(");
     let mut changed = false;
@@ -4040,6 +4177,28 @@ fn empty_wrapped_arguments(lines: &mut Vec<String>, wrapper: &str, keyword: &str
         let indent = &line[..line.len() - line.trim_start().len()];
         let empty = format!("{indent}    {keyword}=,");
         let Some(at) = line.find(&format!("{open}value=")) else {
+            let exploded = line.ends_with(&open)
+                && lines
+                    .get(index + 1)
+                    .zip(lines.get(index + 2))
+                    .is_some_and(|(value, close)| {
+                        value
+                            .strip_prefix(&format!("{indent}    "))
+                            .is_some_and(|value| {
+                                value.starts_with("value=")
+                                    && !value.ends_with(['(', '[', '{'])
+                                    && line.len() + value.len() + close.trim_start().len()
+                                        > REFERENCE_WIDTH
+                            })
+                            && close
+                                .strip_prefix(indent)
+                                .is_some_and(|close| matches!(close, ")" | "),"))
+                    });
+            if exploded {
+                lines[index + 1] = empty;
+                changed = true;
+                index += 2;
+            }
             index += 1;
             continue;
         };
@@ -4265,6 +4424,7 @@ fn closed_empty_object_example_region(pair: &Pair<'_>) -> Result<Option<Region>,
     // line ranges from the first placeholder to the end of the last.
     let mut collapsed: Vec<String> = Vec::new();
     let mut span: Option<(usize, usize, usize)> = None;
+    let mut placeholders = BTreeSet::new();
     let mut index = 0;
     while index < fern.len() {
         let line = fern
@@ -4274,6 +4434,7 @@ fn closed_empty_object_example_region(pair: &Pair<'_>) -> Result<Option<Region>,
             .filter(|(block, line)| closed_empty_object_example_block(block, line));
         if let Some((_, line)) = line {
             let begin = span.map_or(index, |(begin, _, _)| begin);
+            placeholders.insert(collapsed.len());
             collapsed.push(line);
             index += 3;
             span = Some((begin, index, collapsed.len()));
@@ -4290,7 +4451,8 @@ fn closed_empty_object_example_region(pair: &Pair<'_>) -> Result<Option<Region>,
             .iter()
             .zip(&collapsed[begin..end])
             .all(|(crozier, collapsed)| crozier == collapsed)
-    });
+    }) && (begin..end)
+        .all(|at| !placeholders.contains(&at) || closed_empty::admits(pair, pair.crozier, at));
     if equal {
         return Ok(Some(Region {
             fern: begin..fern_end,
@@ -4300,37 +4462,77 @@ fn closed_empty_object_example_region(pair: &Pair<'_>) -> Result<Option<Region>,
     Ok(sole_closed_empty_object_block(pair))
 }
 
+/// A `<keyword>={},` argument line or Fern's three-line placeholder for one, by
+/// its first line, its length, and what tells it from another: the line above,
+/// its indent and keyword, and the line below.
+type EmptyObjectSite<'l> = (usize, usize, (&'l str, &'l str, &'l str, &'l str));
+
+fn empty_object_sites<'l>(lines: &[&'l str]) -> Vec<EmptyObjectSite<'l>> {
+    (1..lines.len())
+        .filter_map(|at| {
+            let (argument, length) = match keyword_argument(lines[at], "{") {
+                Some((indent, keyword))
+                    if lines.get(at..at + 3).is_some_and(|block| {
+                        closed_empty_object_example_block(
+                            block,
+                            &format!("{indent}{keyword}={{}},"),
+                        )
+                    }) =>
+                {
+                    ((indent, keyword), 3)
+                }
+                _ => (keyword_argument(lines[at], "{},")?, 1),
+            };
+            let below = lines.get(at + length)?;
+            Some((at, length, (lines[at - 1], argument.0, argument.1, *below)))
+        })
+        .collect()
+}
+
 /// One `closed-empty-object-example` placeholder in a file other departures
 /// also touch, where the two sides' lines no longer start the region together:
-/// the first of Fern's three-line placeholders with crozier's `<keyword>={},`
-/// between the same two neighbours.
+/// Fern's n-th site between two neighbours beside crozier's n-th between the
+/// same two (5455d435's six `request={}` calls), where Fern's is the
+/// placeholder and crozier's the `{}` its schema calls for.
 fn sole_closed_empty_object_block(pair: &Pair<'_>) -> Option<Region> {
-    let (fern, crozier) = (pair.fern, pair.crozier);
-    (1..fern.len().saturating_sub(3)).find_map(|index| {
-        let block = &fern[index..index + 3];
-        let (indent, keyword) = keyword_argument(block[0], "{")?;
-        let line = format!("{indent}{keyword}={{}},");
-        if !closed_empty_object_example_block(block, &line) {
-            return None;
-        }
-        let at = (1..crozier.len().saturating_sub(1)).find(|&at| {
-            crozier[at] == line
-                && crozier[at - 1] == fern[index - 1]
-                && crozier[at + 1] == fern[index + 3]
-        })?;
-        Some(Region {
-            fern: index..index + 3,
-            crozier: at..at + 1,
-        })
+    let theirs = empty_object_sites(pair.fern);
+    let mut ours: BTreeMap<_, std::collections::VecDeque<(usize, usize)>> = BTreeMap::new();
+    for (at, length, site) in empty_object_sites(pair.crozier) {
+        ours.entry(site).or_default().push_back((at, length));
+    }
+    theirs.into_iter().find_map(|(index, length, site)| {
+        let (at, own_length) = ours.get_mut(&site)?.pop_front()?;
+        (length == 3 && own_length == 1 && closed_empty::admits(pair, pair.crozier, at)).then_some(
+            Region {
+                fern: index..index + 3,
+                crozier: at..at + 1,
+            },
+        )
     })
 }
 
 /// `closed-empty-object-example` written on one line, as a method docstring's
 /// example and a short snippet write it: Fern's `<indent><keyword>={"key":
-/// "value"},` where crozier's line is `<indent><keyword>={},`.
-fn closed_empty_object_example_line(_: &Pair<'_>, fern: &str, crozier: &str) -> bool {
-    keyword_argument(fern, &format!("{{{KEY_VALUE_PLACEHOLDER}}},"))
+/// "value"},` where crozier's line is `<indent><keyword>={},`. The interface
+/// carries no line index, so every such line crozier alone writes must belong
+/// to an argument that admits only `{}`.
+fn closed_empty_object_example_line(pair: &Pair<'_>, fern: &str, crozier: &str) -> bool {
+    if !keyword_argument(fern, &format!("{{{KEY_VALUE_PLACEHOLDER}}},"))
         .is_some_and(|(indent, keyword)| crozier == format!("{indent}{keyword}={{}},"))
+    {
+        return false;
+    }
+    let mut own = pair
+        .alignment()
+        .iter()
+        .filter_map(|op| match *op {
+            crate::parity::Op::Insert(at) if pair.crozier[at] == crozier => Some(at),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .peekable();
+    own.peek().is_some() && own.all(|at| closed_empty::admits(pair, pair.crozier, at))
 }
 
 /// Require every occurrence of the candidate line to be in an example. The
@@ -5895,9 +6097,20 @@ fn unsatisfied_body_example_arguments(pair: &Pair<'_>) -> Result<Option<Region>,
 /// their own lines for the other rules.
 fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
     let demanded = pair.context.demanded();
-    if demanded.model.is_empty() && demanded.exclusive.is_empty() {
+    if demanded.model.is_empty() && demanded.exclusive.is_empty() && demanded.alternative.is_empty()
+    {
         return None;
     }
+    let nullable = pair
+        .context
+        .source_document
+        .as_ref()
+        .filter(|_| !demanded.alternative.is_empty())
+        .map(|source| {
+            pair.context.derived("required_nullable_names", || {
+                required_nullable::names(source)
+            })
+        });
     if let Some(region) = demanded_list_item(pair, demanded) {
         return Some(region);
     }
@@ -5940,6 +6153,12 @@ fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
         let Some(blocks) = argument_blocks(&lines[at + 1..close], indent) else {
             continue;
         };
+        let demands = |name: &str| {
+            demanded.model.contains(name)
+                || demanded
+                    .alternative
+                    .contains(&(model.to_string(), name.to_string()))
+        };
         let closing = format!("{indent}){suffix}");
         let empty = format!("{line}){suffix}");
         let mut nearest: Vec<usize> = [*line, empty.as_str()]
@@ -5954,8 +6173,7 @@ fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
         nearest.sort_by_key(|index| index.abs_diff(at));
         for start in nearest {
             if pair.fern[start] == empty {
-                if !blocks.is_empty() && blocks.iter().all(|block| demanded.model.contains(block.0))
-                {
+                if !blocks.is_empty() && blocks.iter().all(|block| demands(block.0)) {
                     return Some(Region {
                         fern: start..start + 1,
                         crozier: at..close + 1,
@@ -5989,8 +6207,7 @@ fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
                     }
                 }
                 if let Some(mine) = mine.filter(|mine| {
-                    demanded.model.contains(mine.0)
-                        && !fern_blocks[j..].iter().any(|fern| fern.0 == mine.0)
+                    demands(mine.0) && !fern_blocks[j..].iter().any(|fern| fern.0 == mine.0)
                 }) {
                     return Some(Region {
                         fern: theirs..theirs,
@@ -6005,6 +6222,17 @@ fn demanded_model_arguments(pair: &Pair<'_>) -> Option<Region> {
                         fern: theirs..theirs + fern.1.len(),
                         crozier: ours..ours,
                     });
+                }
+                // A required nullable argument passed `None` is
+                // `docstring-required-nullable-none`'s: step past it.
+                if let Some(mine) = mine.filter(|mine| {
+                    matches!(mine.1.as_slice(), [line] if nullable
+                        .as_ref()
+                        .is_some_and(|names| required_nullable::none_argument(line, names)))
+                }) {
+                    ours += mine.1.len();
+                    i += 1;
+                    continue;
                 }
                 break;
             }
@@ -6355,35 +6583,36 @@ fn demanded_names(pair: &Pair<'_>, names: &[&str]) -> bool {
                 && !line[at + name.len()..].chars().next().is_some_and(word)
         })
     };
-    // The keyword argument a line belongs to: its own, or that of the
-    // nearest shallower `<argument>=` line above it.
-    let argument = |at: usize| {
-        let indent = |line: &str| line.len() - line.trim_start().len();
-        let mut depth = indent(pair.crozier[at]) + 1;
-        for line in pair.crozier[..=at].iter().rev() {
-            if line.trim().is_empty() || indent(line) >= depth {
-                continue;
-            }
-            depth = indent(line);
-            if let Some((name, _)) = line.trim_start().split_once('=') {
-                if python_identifier(name) {
-                    return Some(name);
-                }
-            }
-            if depth == 0 {
-                break;
-            }
-        }
-        None
-    };
     !names.is_empty()
         && names.iter().all(|name| {
             (0..pair.crozier.len()).any(|at| {
                 holds(pair.crozier[at], name)
                     && !pair.crozier[at].trim_start().starts_with("from ")
-                    && argument(at).is_some_and(permitted)
+                    && enclosing_argument(pair.crozier, at).is_some_and(permitted)
             })
         })
+}
+
+/// The keyword argument `lines[at]` belongs to: its own, or that of the
+/// nearest shallower `<argument>=` line above it.
+fn enclosing_argument<'l>(lines: &[&'l str], at: usize) -> Option<&'l str> {
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    let mut depth = indent(lines[at]) + 1;
+    for line in lines[..=at].iter().rev() {
+        if line.trim().is_empty() || indent(line) >= depth {
+            continue;
+        }
+        depth = indent(line);
+        if let Some((name, _)) = line.trim_start().split_once('=') {
+            if python_identifier(name) {
+                return Some(name);
+            }
+        }
+        if depth == 0 {
+            break;
+        }
+    }
+    None
 }
 
 /// `unsatisfied-body-example-arguments`' import line: crozier's imports every
@@ -6445,24 +6674,60 @@ fn exclusive_names(pair: &Pair<'_>, names: &[&str]) -> bool {
     })
 }
 
-/// `unsatisfied-body-example-arguments`' import of a type only the added
-/// arguments construct, on a line of its own, and the blank line the
-/// formatter sets beside it to part it from the package's own import
-/// (langchain-agent-server's `from fern.thread_runs import RunsCancelStatus`).
+/// `unsatisfied-body-example-arguments`' import of what only the added
+/// arguments use, as a statement of its own, and the blank line the formatter
+/// sets beside it to part it from the package's own import: a type they
+/// construct (langchain-agent-server's `from fern.thread_runs import
+/// RunsCancelStatus`; pandadoc's `CreateContentLibraryItemFromUploadRequestData`,
+/// parenthesized over three lines), or `datetime` for a date they pass.
 fn unsatisfied_body_example_import_added(pair: &Pair<'_>, at: usize) -> bool {
-    let import = |line: Option<&&str>| {
-        line.and_then(|line| from_import_names(line))
-            .is_some_and(|(_, names)| demanded_names(pair, &names))
-    };
     if !(DOCS_FILES.contains(&pair.rel) || pair.rel.ends_with(".py")) {
         return false;
     }
-    match pair.crozier.get(at) {
-        Some(line) if line.trim().is_empty() => {
-            at > 0 && import(pair.crozier.get(at - 1)) || import(pair.crozier.get(at + 1))
-        }
-        line => import(line),
+    let lines = pair.crozier;
+    let Some(line) = lines.get(at) else {
+        return false;
+    };
+    // The statement holding a line: the nearest `from` at or above it whose
+    // lines reach it.
+    let imports = |index: usize| {
+        demanded_datetime_import(pair, index)
+            || (0..=index)
+                .rev()
+                .find(|start| {
+                    lines[*start].trim_start().starts_with("from ")
+                        || lines[*start].trim().is_empty()
+                })
+                .and_then(|start| import_statement(lines, start))
+                .is_some_and(|(_, names, end)| end > index && demanded_names(pair, &names))
+    };
+    if line.trim().is_empty() {
+        return at > 0 && imports(at - 1) || at + 1 < lines.len() && imports(at + 1);
     }
+    imports(at)
+}
+
+/// Whether `lines[at]` is an example's `import datetime` that only arguments
+/// [`unsatisfied_body_example_arguments`] adds use (`before_date`).
+fn demanded_datetime_import(pair: &Pair<'_>, at: usize) -> bool {
+    let lines = pair.crozier;
+    if lines[at].trim() != "import datetime" {
+        return false;
+    }
+    let demanded = pair.context.demanded();
+    let mut uses = (at + 1..lines.len())
+        .take_while(|index| {
+            let line = lines[*index].trim();
+            !line.starts_with("```") && line != "\"\"\""
+        })
+        .filter(|index| lines[*index].contains("datetime."))
+        .peekable();
+    uses.peek().is_some()
+        && uses.all(|index| {
+            enclosing_argument(lines, index).is_some_and(|argument| {
+                demanded.body.contains(argument) || demanded.model.contains(argument)
+            })
+        })
 }
 
 /// `list-path-parameter-example`'s regions: a container argument Fern leaves
@@ -6960,10 +7225,82 @@ fn repeated_credential_example_keyword(pair: &Pair<'_>) -> Result<Option<Region>
         }
         kept.push(line);
     }
-    if !removed || kept != pair.crozier {
+    if !removed {
         return Ok(None);
     }
-    Ok(differing_window(pair.fern, pair.crozier))
+    if kept == pair.crozier {
+        return Ok(differing_window(pair.fern, pair.crozier));
+    }
+    // Crozier's file may also hold lines of its own, which an `added` rule
+    // explains later; a line it replaces is another region's to settle first.
+    let mut written = pair.crozier.iter();
+    if kept.iter().all(|line| written.any(|own| own == line)) {
+        return Ok(repeated_credential_line(pair));
+    }
+    Ok(None)
+}
+
+/// The argument lines of every client constructor call (`client = <Class>(` to
+/// its `)`), in order.
+fn constructor_arguments(lines: &[&str]) -> Vec<std::ops::Range<usize>> {
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| opens_constructor_call(line.trim_start()))
+        .filter_map(|(at, line)| {
+            let close = (at + 1..lines.len()).find(|index| {
+                lines[*index].trim_start() == ")" && depth(lines[*index]) == depth(line)
+            })?;
+            Some(at + 1..close)
+        })
+        .collect()
+}
+
+/// One `repeated-credential-example-keyword` line in a file other departures
+/// also change: the first line of Fern's n-th constructor call that repeats a
+/// keyword, where crozier's n-th call is the same lines without the repeats
+/// (studylife's `push/client.py`, whose docstrings also gain `device_name=None`).
+fn repeated_credential_line(pair: &Pair<'_>) -> Option<Region> {
+    let (theirs, ours) = (
+        constructor_arguments(pair.fern),
+        constructor_arguments(pair.crozier),
+    );
+    if theirs.len() != ours.len() {
+        return None;
+    }
+    let keyword = |line: &str| -> Option<String> {
+        line.strip_suffix(',')?
+            .trim_start()
+            .split_once('=')
+            .map(|(name, _)| name.to_string())
+    };
+    let deduplicated = |lines: &[&str]| -> Vec<String> {
+        let mut seen = BTreeSet::new();
+        lines
+            .iter()
+            .filter(|line| keyword(line).is_none_or(|name| seen.insert(name)))
+            .map(|line| (*line).to_string())
+            .collect()
+    };
+    theirs.into_iter().zip(ours).find_map(|(fern, crozier)| {
+        let (theirs, ours) = (&pair.fern[fern.clone()], &pair.crozier[crozier.clone()]);
+        if theirs == ours || deduplicated(theirs) != deduplicated(ours) {
+            return None;
+        }
+        let at = theirs
+            .iter()
+            .enumerate()
+            .position(|(index, line)| ours.get(index) != Some(line))?;
+        let name = keyword(theirs[at])?;
+        theirs[..at]
+            .iter()
+            .any(|line| keyword(line).as_deref() == Some(name.as_str()))
+            .then(|| Region {
+                fern: fern.start + at..fern.start + at + 1,
+                crozier: crozier.start + at..crozier.start + at,
+            })
+    })
 }
 
 /// `repeated-query-body-example-keyword`: in `README.md` or `reference.md`, a
@@ -7129,19 +7466,19 @@ fn lifted_parameter_block(lines: &[&str], at: usize, names: &BTreeSet<String>) -
 }
 
 /// The length of the `reference.md` parameter block starting at `lines[at]`
-/// whose `**NAME:** …` line `documents` accepts, if one starts there.
+/// whose `**NAME:** …` line `documents` accepts, if one starts there. A
+/// description of several paragraphs (karrio's `accept`) runs over as many
+/// lines as it has, up to the block's own closing tags.
 fn parameter_block(lines: &[&str], at: usize, documents: impl Fn(&str) -> bool) -> Option<usize> {
-    let block = lines.get(at..at + 8)?;
-    let documented = documents(block[3]);
-    (block[0] == "<dl>"
-        && block[1] == "<dd>"
-        && block[2].is_empty()
-        && documented
-        && block[4].trim().is_empty()
-        && block[5] == "</dd>"
-        && block[6] == "</dl>"
-        && block[7].is_empty())
-    .then_some(8)
+    let opening = lines.get(at..at + 4)?;
+    if opening[..3] != ["<dl>", "<dd>", ""] || !documents(opening[3]) {
+        return None;
+    }
+    let close = (at + 4..lines.len())
+        .take_while(|&line| !matches!(lines[line], "<dl>" | "<dd>"))
+        .find(|&line| lines[line] == "</dd>")?;
+    (lines[close - 1].trim().is_empty() && lines.get(close + 1..close + 3)? == ["</dl>", ""])
+        .then_some(close + 3 - at)
 }
 
 /// Fern's documentation lines with its lifted-argument defects taken out: each
@@ -7506,16 +7843,16 @@ fn sole_constant_block_region(pair: &Pair<'_>, documented: &BTreeSet<String>) ->
             crate::parity::Op::Equal(left, right) => equal.push((left, right)),
             crate::parity::Op::Delete(line) if is_constant(fern[line]) && line >= 3 => {
                 let start = line - 3;
-                parameter_block(fern, start, is_constant)?;
+                let end = start + parameter_block(fern, start, is_constant)?;
                 // The block's frame may have paired with crozier's next block,
                 // so crozier resumes after the last pair ahead of the frame.
                 let &(left, right) = equal.iter().rev().find(|(left, _)| *left < start)?;
                 let at = right + (start - left);
                 return (start > 0
                     && crozier.get(at.checked_sub(1)?) == fern.get(start - 1)
-                    && crozier.get(at) == fern.get(start + 8))
+                    && crozier.get(at) == fern.get(end))
                 .then_some(Region {
-                    fern: start..start + 8,
+                    fern: start..end,
                     crozier: at..at,
                 });
             }
@@ -8135,6 +8472,20 @@ fn declared_parameter_examples(
         .chain(parameter.schema.as_ref().and_then(declared_schema_example))
 }
 
+/// The example declared on the component a parameter's schema `$ref`s.
+fn referenced_schema_example<'s>(
+    source: &'s crate::openapi::OpenApi,
+    parameter: &crate::openapi::Parameter,
+) -> Option<&'s serde_json::Value> {
+    let name = parameter
+        .schema
+        .as_ref()?
+        .reference
+        .as_deref()?
+        .strip_prefix("#/components/schemas/")?;
+    declared_schema_example(source.components.schemas.get(name)?)
+}
+
 fn is_query(parameter: &crate::openapi::Parameter) -> bool {
     parameter.location == Some(crate::openapi::ParameterLocation::Query)
 }
@@ -8351,6 +8702,7 @@ fn text_response_optional_query_examples(pair: &Pair<'_>, crozier: &str) -> bool
                     && parameter.required != Some(true)
                     && argument_names(&parameter.name, name)
                     && declared_parameter_examples(parameter)
+                        .chain(referenced_schema_example(source, parameter))
                         .filter_map(crate::ir::example_literal)
                         .any(|literal| literal == value)
             })
@@ -8699,6 +9051,97 @@ fn collapsed_anyof_property_description(pair: &Pair<'_>, fern: &str, crozier: &s
                     .iter()
                     .any(|(wire, _)| argument_names(wire, name))
         })
+}
+
+/// `collapsed-anyof-property-description` on a model field whose Python name is
+/// not its wire name: Fern's `<name>: typing_extensions.Annotated[…]` with no
+/// description, beside crozier's with the property's `description=` in its
+/// `pydantic.Field(…)` and as the field's docstring (hupu's `content_type`).
+/// The region is the field, its docstring and the blank line after it.
+fn aliased_collapsed_anyof_description(pair: &Pair<'_>) -> Result<Option<Region>, String> {
+    const OPENS: &str = ": typing_extensions.Annotated[";
+    let Some(source) = pair.context.source_document.as_ref() else {
+        return Ok(None);
+    };
+    if !pair.rel.ends_with(".py") {
+        return Ok(None);
+    }
+    let close = |lines: &[&str], at: usize| {
+        (at + 1..lines.len()).find(|index| lines[*index].starts_with("    ]"))
+    };
+    for (at, line) in pair.crozier.iter().enumerate() {
+        let Some(name) = line
+            .strip_suffix(OPENS)
+            .and_then(|name| name.strip_prefix("    "))
+            .filter(|name| python_identifier(name))
+        else {
+            continue;
+        };
+        let Some(end) = close(pair.crozier, at) else {
+            continue;
+        };
+        if pair.crozier.get(end + 1) != Some(&"    \"\"\"") {
+            continue;
+        }
+        let Some(doc_end) =
+            (end + 2..pair.crozier.len()).find(|index| pair.crozier[*index] == "    \"\"\"")
+        else {
+            continue;
+        };
+        let documented = pair.crozier[end + 2..doc_end]
+            .iter()
+            .map(|line| line.strip_prefix("    ").unwrap_or(line))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let written = declared_values::compact_literal(&pair.crozier[at..=end].join("\n"));
+        let Some((head, tail)) = written.split_once(",description=") else {
+            continue;
+        };
+        // The literal is the last argument of `pydantic.Field(…)`.
+        let Some((literal, rest)) = tail
+            .rfind(")]")
+            .map(|index| (&tail[..index], &tail[index..]))
+        else {
+            continue;
+        };
+        let (strings, _) = declared_values::literal_tokens(literal);
+        let described = pair
+            .context
+            .derived("collapsed_property_descriptions", || {
+                collapsed_property_descriptions(source)
+            })
+            .iter()
+            .any(|(wire, description)| {
+                argument_names(wire, name)
+                    && description.trim() == documented.trim()
+                    && strings
+                        .iter()
+                        .map(|text| text.trim())
+                        .eq([description.trim()])
+            });
+        if !described {
+            continue;
+        }
+        let bare = format!("{head}{rest}");
+        let found = pair.fern.iter().enumerate().find_map(|(start, fern)| {
+            let stop = (*fern == *line)
+                .then(|| close(pair.fern, start))
+                .flatten()?;
+            (declared_values::compact_literal(&pair.fern[start..=stop].join("\n")) == bare)
+                .then_some(start..stop + 1)
+        });
+        let Some(fern) = found else {
+            continue;
+        };
+        // The blank line parting the docstring from a field Fern writes next.
+        let parted = pair.crozier.get(doc_end + 1) == Some(&"")
+            && pair.fern.get(fern.end).is_some_and(|next| !next.is_empty());
+        return Ok(Some(Region {
+            fern,
+            crozier: at..doc_end + 1 + usize::from(parted),
+        }));
+    }
+    Ok(None)
 }
 
 /// `collapsed-anyof-property-description`, on a line only crozier writes: a
@@ -11600,16 +12043,17 @@ mod tests {
 
     #[test]
     fn a_constant_header_block_composes_with_a_line_departure_in_the_same_file() {
-        let context = Context::from_sources(
-            [],
-            [(
+        let context = source_context(
+            closed_plot("plantBed", "plot"),
+            &[(
                 "raw_client.py",
                 "headers={\n    \"X-Mist-Mode\": \"fine\",\n},\n",
             )],
         );
         // A `closed-empty-object-example` docstring line sits above the block.
-        let fern = format!("    plot={{\"key\": \"value\"}},\n{CONSTANT_FERN}");
-        let crozier = format!("    plot={{}},\n{CONSTANT_CROZIER}");
+        let call = "client.beds.plant_bed(\n    plot=";
+        let fern = format!("{call}{{\"key\": \"value\"}},\n)\n{CONSTANT_FERN}");
+        let crozier = format!("{call}{{}},\n)\n{CONSTANT_CROZIER}");
         let compared =
             crate::parity::compare_file(&context, "reference.md", &crozier, &fern).unwrap();
         assert!(compared.residual.is_none());
@@ -11661,11 +12105,11 @@ mod tests {
         // A departure above shifted crozier's lines, so the regions no longer
         // start together: the one placeholder is still taken, and a neighbour
         // of another call is not.
-        let fern = "a\nb\nc\nfirst(\n    plot={\n        \"key\": \"value\"\n    },\n)";
-        let crozier = "z\nc\nfirst(\n    plot={},\n)";
+        let fern = "a\nb\nc\nclient.beds.first(\n    plot={\n        \"key\": \"value\"\n    },\n)";
+        let crozier = "z\nc\nclient.beds.first(\n    plot={},\n)";
         let (fern, crozier): (Vec<&str>, Vec<&str>) =
             (fern.split('\n').collect(), crozier.split('\n').collect());
-        let context = Context::default();
+        let context = source_context(closed_plot("first", "plot"), &[]);
         let pair = Pair {
             rel: "reference.md",
             fern: &fern,
@@ -12729,14 +13173,63 @@ mod tests {
         );
     }
 
+    /// A document whose one operation takes the closed, property-less object
+    /// `argument` beside an open one, `notes`.
+    fn closed_plot(operation: &str, argument: &str) -> serde_json::Value {
+        serde_json::json!({
+            "openapi": "3.0.3",
+            "info": {"title": "Kilns", "version": "1"},
+            "paths": {"/kilns": {"post": {
+                "operationId": operation,
+                "tags": ["kilns"],
+                "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                    "type": "object",
+                    "required": [argument, "notes"],
+                    "properties": {
+                        (argument): {"type": "object", "additionalProperties": false},
+                        "notes": {"type": "object", "additionalProperties": true}
+                    }
+                }}}},
+                "responses": {"204": {"description": "done"}}
+            }}}
+        })
+    }
+
     #[test]
     fn the_closed_empty_object_rule_recognises_only_the_placeholder_and_its_correction() {
+        let context = source_context(closed_plot("scheduleFiring", "profile"), &[]);
+        fn at<'a>(
+            context: &'a Context,
+            rel: &'a str,
+            fern: &'a [&'a str],
+            crozier: &'a [&'a str],
+        ) -> Pair<'a> {
+            Pair {
+                rel,
+                fern,
+                crozier,
+                context,
+            }
+        }
+        let pair = |rel, fern, crozier| at(&context, rel, fern, crozier);
+        let call = "        client.kilns.schedule_firing(";
         let holds = |fern: &str, crozier: &str| {
-            closed_empty_object_example_line(&pair("src/fern/client.py", &[], &[]), fern, crozier)
+            let (theirs, ours) = ([call, fern, "        )"], [call, crozier, "        )"]);
+            closed_empty_object_example_line(
+                &at(&context, "src/fern/client.py", &theirs, &ours),
+                fern,
+                crozier,
+            )
         };
         assert!(holds(
             "            profile={\"key\": \"value\"},",
             "            profile={},"
+        ));
+        // An open object, whose schema admits the placeholder, whatever else
+        // made crozier write `{}` for it.
+        assert!(!holds(
+            "            notes={\"key\": \"value\"},",
+            "            notes={},"
         ));
         // Another value on either side, another keyword, or another indent.
         assert!(!holds(

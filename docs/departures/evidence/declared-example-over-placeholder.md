@@ -327,3 +327,17 @@ The same two arguments also differ in `src/fern/assets/client.py`'s
 `multipart-object-required-file-example` claims (line 124), whose rule admits a
 kept declared example beside the added file as the call's one other
 difference, so those lines are this departure as well.
+
+## A sole required nullable argument
+
+Tuturuuu's backend API (sha256 prefix `59112914`) patches a default workspace with one
+property, `workspaceId`, required, `oneOf` a UUID and null, with an `examples` list. The
+stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) calls
+`client.update_current_user_default_workspace()` in the docstring and passes
+`workspace_id=None` in `reference.md`. crozier passes the declared UUID in both, by the
+ruling above. The docstring's call then opens and closes on lines of its own, which the
+rule reads together with the argument.
+
+The journey
+`comparison_rules::a_sole_required_nullable_argument_passes_its_declared_example` holds
+the rule, with a near miss it reports.

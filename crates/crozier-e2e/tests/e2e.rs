@@ -313,6 +313,14 @@ mod gap_ledger_departures_c2;
 mod worked_call_validity;
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+// llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary and runs `crozier compare` over it, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
+/// The downloaded specs' differences crozier's own departure rules missed: each
+/// widened or added rule, over one small document showing its causes, beside a
+/// near miss it leaves unmatched.
+#[path = "e2e/comparison_rules.rs"]
+mod comparison_rules;
+// llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
+
 // llmlint: ignore-block[expensive_tests_stay_behind_their_own_edge] Each of these journeys generates one small document through the binary, on the crozier-e2e edge every other golden comparison shares; splitting that edge is the drafted follow-up "Give crozier-e2e's generator-replay journeys an Nx edge narrower than e2eReads".
 /// The spec-pool witness search's `multipart-misc` group: multipart and form
 /// bodies, imports, XML tests and query typing crozier now writes as the
