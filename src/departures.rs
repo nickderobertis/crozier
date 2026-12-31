@@ -28,6 +28,8 @@ mod declared_examples;
 mod declared_values;
 mod enum_members;
 mod example_variant;
+#[cfg(test)]
+mod generated_trees;
 mod kept_types;
 mod none_variant;
 mod nullable_variant_example;
@@ -4416,7 +4418,7 @@ fn closed_empty_object_example_block(fern: &[&str], crozier: &str) -> bool {
 /// starts at the same line on each; inside it, Fern's lines with each
 /// placeholder collapsed to crozier's `<keyword>={},` equal crozier's exactly.
 fn closed_empty_object_example_region(pair: &Pair<'_>) -> Result<Option<Region>, String> {
-    if !DOCS_FILES.contains(&pair.rel) {
+    if !DOCS_FILES.contains(&pair.rel) || !closed_empty::any(pair) {
         return Ok(None);
     }
     let fern = pair.fern;

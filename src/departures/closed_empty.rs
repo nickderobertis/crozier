@@ -1,6 +1,6 @@
 //! Which worked arguments `closed-empty-object-example` may correct: those the
 //! source document gives a schema admitting only `{}`, read off the same IR
-//! generation reads, each by the method or model that takes it. An open object
+//! generation reads, each by the method or union variant that takes it. An open object
 //! whose worked value is `{}` for another reason (14d0c552's `request`, whose
 //! schema's example is `{}`) is none of them.
 
@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use super::Pair;
 
-/// Every `(method or class name, keyword)` whose schema admits only `{}`.
+/// Every `(method or variant class name, keyword)` whose schema admits only `{}`.
 fn arguments(pair: &Pair<'_>) -> BTreeSet<(String, String)> {
     let mut out = BTreeSet::new();
     let ir = pair.context.source_ir();
@@ -35,27 +35,34 @@ fn arguments(pair: &Pair<'_>) -> BTreeSet<(String, String)> {
                 .map(|field| (method.clone(), field.py_name.clone())),
         );
     }
-    let mut model = |class: &str, fields: &[crate::ir::Field]| {
-        out.extend(
-            fields
-                .iter()
-                .filter(|field| field.admits_only_empty_object)
-                .map(|field| (class.to_string(), field.py_name.clone())),
-        );
-    };
+    // Of the models, generation corrects a discriminated union's variants alone.
     for declaration in &ir.types {
-        match declaration {
-            crate::ir::TypeDecl::Object(object) => model(&object.name, &object.fields),
-            crate::ir::TypeDecl::DiscriminatedUnion(union) => {
-                for member in &union.members {
-                    model(&member.class_name, &member.fields);
-                    model(&member.class_name, &union.base_fields);
-                }
-            }
-            crate::ir::TypeDecl::Alias(_) | crate::ir::TypeDecl::Enum(_) => {}
+        let crate::ir::TypeDecl::DiscriminatedUnion(union) = declaration else {
+            continue;
+        };
+        for member in &union.members {
+            out.extend(
+                member
+                    .fields
+                    .iter()
+                    .chain(&union.base_fields)
+                    .filter(|field| field.admits_only_empty_object)
+                    .map(|field| (member.class_name.clone(), field.py_name.clone())),
+            );
         }
     }
     out
+}
+
+/// The [`arguments`], read once for the two trees.
+fn admitted(pair: &Pair<'_>) -> std::sync::Arc<BTreeSet<(String, String)>> {
+    pair.context
+        .derived("closed_empty_arguments", || arguments(pair))
+}
+
+/// Whether the document gives any argument such a schema.
+pub(super) fn any(pair: &Pair<'_>) -> bool {
+    !admitted(pair).is_empty()
 }
 
 /// Whether `lines[at]`, a `<keyword>=…` argument line, belongs to a call or
@@ -79,7 +86,5 @@ pub(super) fn admits(pair: &Pair<'_>, lines: &[&str], at: usize) -> bool {
     } else {
         owner.split_once('=').map_or(owner, |(_, class)| class)
     };
-    pair.context
-        .derived("closed_empty_arguments", || arguments(pair))
-        .contains(&(owner.to_string(), keyword.to_string()))
+    admitted(pair).contains(&(owner.to_string(), keyword.to_string()))
 }
