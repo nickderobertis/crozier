@@ -698,6 +698,34 @@ fn request_bodies_are_taken_and_sent_as_the_pair_sends_them() {
 }
 // llmlint: ignore-end[expensive_tests_stay_behind_their_own_edge]
 
+/// The type, arguments and worked example a method takes for its body, one shape
+/// per cause of the `request-bodies-typed` group, held whole here;
+/// `spec_pool_request_bodies.rs` asserts each cause's rule by name.
+#[test]
+fn typed_request_bodies_match_the_pair_in_both_enum_modes() {
+    let case = "request-bodies-typed";
+    let (_temp, _out) = matched(case);
+    literals_match(case);
+}
+
+/// A body whose component spells "or null" twice: `nullable: true` beside a
+/// `oneOf` of one reference and `null`, beside a type list holding `null`, and
+/// beside `type: "null"` alone. Its own example lacks a required field, which the
+/// worked call fills with a placeholder though the entry `examples` holds has it.
+#[test]
+fn a_body_with_nullable_null_members_matches_the_pair_in_both_enum_modes() {
+    let case = "nullable-null-member-body";
+    let (_temp, out) = matched(case);
+    decides(
+        case,
+        &out,
+        "src/fern/client.py",
+        "            name=\"Dob\",\n            aperture=1.1,\n",
+        "            name=\"Dob\",\n            aperture=254,\n",
+    );
+    literals_match(case);
+}
+
 /// Two array bodies whose argument is optional: one the operation does not
 /// require, whose schema admits no null, and one it requires, whose schema does.
 /// Hand-written after the two real documents named in the test below.
@@ -813,5 +841,10 @@ sdk_env_full_schema!("bodies_responses.rs";
     request_bodies_are_taken_and_sent_as_the_pair_sends_them [
         "client.batches.run_batch(": "NameError: name 'client' is not defined",
     ],
+    // `inline-body-allof-ref-union-lends-branches`, a known Fern bug matched for now. Certified pair: Fern matches.
+    typed_request_bodies_match_the_pair_in_both_enum_modes [
+        "POST /quotes": "'service' is not one of ['wasm']",
+    ],
+    a_body_with_nullable_null_members_matches_the_pair_in_both_enum_modes,
     an_optional_array_body_is_annotated_bare_unless_it_admits_null,
 );

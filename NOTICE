@@ -2372,6 +2372,36 @@ Certified literals-overlay witnesses:
     (SHA-256 ea0843a3f46e2d6465340efa898c9026ecf0ccecc373390cddac7ec7af9bf154).
     Redistribution grant retained in licenses/publisher-alekseykapustyanenko-nihfix-valetudo-mcp-585641b8d43c.txt.
 
+  privacykey/docs-privacytracker: api-reference/openapi.yaml
+    https://raw.githubusercontent.com/privacykey/docs-privacytracker/fa6eac94f58b26379e407bcd1279ab642ae25960/api-reference/openapi.yaml
+    Apache-2.0 (the document's own info.license); corpus row 7465 retains the publisher's immutable document
+    (SHA-256 2fcedc87788c344e0bdb43d70e700faacb067e8785307029bc691955bc050fde).
+    The repository's LICENSE is retained in licenses/publisher-privacykey-docs-privacytracker-db5b13e0e136.txt.
+
+  dappster-io/DappsterOS-AppManagement: api/app_management/openapi.yaml
+    https://raw.githubusercontent.com/dappster-io/DappsterOS-AppManagement/2773c893e0bac23d3d410bc3074541f6fe4f3aff/api/app_management/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7466 retains the publisher's immutable document
+    (SHA-256 4b9c6ed486cdd1b4407542970e84451523a97b1c6121e56fae96dc8c97d7f4bc).
+    Redistribution grant retained in licenses/publisher-dappster-io-dappsteros-appmanagement-c71d239df917.txt.
+
+  APIs-guru/openapi-directory: APIs/intellifi.nl/2.23.4+0.gb463b49.dirty/openapi.yaml
+    https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/intellifi.nl/2.23.4+0.gb463b49.dirty/openapi.yaml
+    MIT (the document's own info.license); corpus row 7467 retains the publisher's immutable document
+    (SHA-256 cb07c78d0e83f2b69079144d25b58649f06d2e988e37604710ab791d2263400d).
+    The repository's LICENSE (CC0) is retained in licenses/publisher-apis-guru-openapi-directory-a2010f343487.txt.
+
+  wowdd1/mysftpgo: openapi/openapi.yaml
+    https://raw.githubusercontent.com/wowdd1/mysftpgo/e3139f3da0ad1dc5bc25ffa88c1242475b64e40e/openapi/openapi.yaml
+    AGPLv3 (the document's own info.license); corpus row 7468 retains the publisher's immutable document
+    (SHA-256 db9079f2ec33ebb423c24fff79c489edb27053a9f55437b38ffd6d5eea5d8927).
+    The repository's LICENSE is retained in licenses/publisher-wowdd1-mysftpgo-20b067f86de3.txt.
+
+  eclipse-iofog/ECN-Viewer: public/swagger.yaml
+    https://raw.githubusercontent.com/eclipse-iofog/ECN-Viewer/c755d91478859e81a5cc26a4e8f47b7ed457e9d5/public/swagger.yaml
+    EPL-2.0 (repository LICENSE at the pinned revision); corpus row 7469 retains the publisher's immutable document
+    (SHA-256 dd45b45ff454e5b0cbea2c6c2de2fabc0b58167ec210da4fa2ecc444fc46c326).
+    Redistribution grant retained in licenses/publisher-eclipse-iofog-ecn-viewer-8c349f80764d.txt.
+
   hookdeck/outpost: .speakeasy/logs/changes/old.openapi.yaml
     https://raw.githubusercontent.com/hookdeck/outpost/d0342dbf8643eebe24919ec4331ea51778d5aa2a/.speakeasy/logs/changes/old.openapi.yaml
     Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7545 retains the publisher's immutable document

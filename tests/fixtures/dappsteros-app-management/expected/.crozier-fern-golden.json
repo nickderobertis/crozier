@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "dappsteros-app-management",
+  "corpus_spec_ref": "2773c893e0bac23d3d410bc3074541f6fe4f3aff",
+  "corpus_spec_url": "https://raw.githubusercontent.com/dappster-io/DappsterOS-AppManagement/2773c893e0bac23d3d410bc3074541f6fe4f3aff/api/app_management/openapi.yaml"
+}

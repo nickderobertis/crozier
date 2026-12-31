@@ -3782,6 +3782,8 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_schema_pointer_refs(&mut doc);
     normalize_empty_compositions(&mut doc);
     normalize_single_scalar_all_of(&mut doc);
+    normalize_scalar_with_properties(&mut doc);
+    normalize_lone_one_of_object(&mut doc);
     normalize_null_typed_compositions(&mut doc);
     normalize_null_only_compositions(&mut doc);
     normalize_sibling_one_of_constraints(&mut doc);
@@ -5098,6 +5100,73 @@ fn normalize_single_scalar_all_of(doc: &mut OpenApi) {
     });
 }
 
+/// Read a component whose scalar `type` sits beside `properties` as that scalar,
+/// the properties and `required` list unread: ioFog's `RefreshRequest` is `{type:
+/// string, required: [refreshToken], properties: {…}}`, and the certified pair
+/// declares `RefreshRequest = str` and takes it whole as `request`.
+fn normalize_scalar_with_properties(doc: &mut OpenApi) {
+    for schema in doc.components.schemas.values_mut() {
+        let scalar = matches!(
+            schema.ty.as_ref().and_then(TypeField::primary),
+            Some("string" | "number" | "integer" | "boolean")
+        );
+        if scalar
+            && !schema.properties.is_empty()
+            && schema.reference.is_none()
+            && schema.all_of.is_none()
+            && schema.one_of.is_none()
+            && schema.any_of.is_none()
+        {
+            schema.properties = Default::default();
+            schema.required = Default::default();
+        }
+    }
+}
+
+/// Read a component that is a `oneOf` of one inline object, and nothing else but
+/// annotations, as that object: secret-project-331's `CourseDesignerStageWorkspace`
+/// wraps `{payload, schema}`, and the certified pair takes both as the arguments
+/// of the method posting it and declares no model. One that some `oneOf` or
+/// `anyOf` offers keeps its composition, which leaves that union undiscriminated:
+/// OpenAI's `AssistantStreamEvent` offers `ThreadStreamEvent`, a `oneOf` of one
+/// tagged object.
+fn normalize_lone_one_of_object(doc: &mut OpenApi) {
+    let mut offered = std::collections::HashSet::new();
+    for_each_root_schema(doc, &mut |schema| {
+        for_each_schema_in(schema, &mut |node| {
+            for member in [&node.one_of, &node.any_of].into_iter().flatten().flatten() {
+                if let Some(name) = member
+                    .reference
+                    .as_deref()
+                    .and_then(referenced_component_schema)
+                {
+                    offered.insert(name.to_string());
+                }
+            }
+        });
+    });
+    for (name, schema) in &mut doc.components.schemas {
+        let Some([member]) = schema.one_of.as_deref() else {
+            continue;
+        };
+        let object = member.reference.is_none()
+            && !member.properties.is_empty()
+            && member.all_of.is_none()
+            && member.one_of.is_none()
+            && member.any_of.is_none();
+        let mut rest = schema.clone();
+        rest.one_of = None;
+        rest.description = None;
+        rest.title = None;
+        if !object || rest != Schema::default() || offered.contains(name) {
+            continue;
+        }
+        let mut collapsed = member.clone();
+        collapsed.description = collapsed.description.or(schema.description.take());
+        *schema = collapsed;
+    }
+}
+
 /// Rewrite a `type` list with more than one non-`null` member into the `anyOf`
 /// Fern reads it as.
 ///
@@ -6305,7 +6374,14 @@ fn collapse_sole_composition_member(schema: &mut Schema, json: bool) {
         || schema.items.is_some()
         || schema.enum_values.is_some()
         || schema.const_value.is_some()
-        || schema.discriminator.is_some()
+        || schema.discriminator.as_ref().is_some_and(|discriminator| {
+            // One that maps nothing does not stop a one-`$ref` union from being
+            // that `$ref`: XYZ Hub's branch operation body is `{oneOf: [$ref
+            // MergeBranchOperation], discriminator: {propertyName: type}}`, and
+            // the certified pair takes `type` and `target_branch_id`. A mapped
+            // one is not measured and keeps its union.
+            all_of || member.reference.is_none() || !discriminator.mapping.is_empty()
+        })
     {
         return;
     }

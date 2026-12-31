@@ -1,0 +1,471 @@
+openapi: 3.0.3
+info:
+  title: Request bodies
+  version: 1.0.0
+servers:
+  - url: https://api.example.com
+paths:
+  /flag-overrides:
+    put:
+      operationId: putFlagOverrides
+      summary: A map of an inline enum, worked from its own example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties:
+                type: string
+                enum: ["on", "off"]
+              example:
+                dark_mode: "off"
+      responses:
+        "204": {description: Saved}
+  /flags:
+    put:
+      operationId: putFlags
+      summary: A map component of an inline enum
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FlagSnapshot"}
+      responses:
+        "204": {description: Saved}
+  /permission-checks:
+    post:
+      operationId: checkPermissions
+      summary: A map of inline objects
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties:
+                type: object
+                required: [resource]
+                properties:
+                  resource: {type: string}
+                  allowed: {type: boolean}
+      responses:
+        "204": {description: Checked}
+  /quotes:
+    post:
+      operationId: createQuote
+      summary: An unmapped union parent lends its branches
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [offer_id, kind]
+              properties:
+                offer_id: {type: string}
+              allOf:
+                - $ref: "#/components/schemas/Workload"
+      responses:
+        "204": {description: Quoted}
+  /pets:
+    post:
+      operationId: addPet
+      summary: The inheritance union itself
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Pet"}
+      responses:
+        "204": {description: Added}
+    put:
+      operationId: updatePet
+      summary: An annotated copy of the inheritance union
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - description: The pet to store.
+                  title: Stored pet
+                - $ref: "#/components/schemas/Pet"
+      responses:
+        "204": {description: Updated}
+  /addresses:
+    post:
+      operationId: checkAddresses
+      summary: An inline array's own example over its objects'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {$ref: "#/components/schemas/Address"}
+              example:
+                - {host: first, port: 22}
+                - {host: second, port: 2222}
+      responses:
+        "204": {description: Checked}
+  /items:
+    post:
+      operationId: postItems
+      summary: An array component whose item is exampled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ItemIds"}
+      responses:
+        "204": {description: Posted}
+  /keys:
+    put:
+      operationId: putKeys
+      summary: An inline array of exampled inline strings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: {type: string, example: ssh-ed25519 AAAA}
+      responses:
+        "204": {description: Saved}
+  /resources:
+    put:
+      operationId: putResources
+      summary: A map component's declared example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Resources"}
+      responses:
+        "204": {description: Saved}
+  /unit:
+    put:
+      operationId: putUnit
+      summary: A scalar component's declared example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Unit"}
+      responses:
+        "204": {description: Saved}
+  /attributes:
+    patch:
+      operationId: patchAttributes
+      summary: A bare object component's declared example, unsetting a key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Attributes"}
+      responses:
+        "204": {description: Saved}
+  /value:
+    put:
+      operationId: putValue
+      summary: An empty example is no example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, example: {}}
+      responses:
+        "204": {description: Saved}
+  /webhooks:
+    post:
+      operationId: receiveWebhook
+      summary: A map of the empty schema
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: {}}
+      responses:
+        "204": {description: Received}
+  /deployments:
+    post:
+      operationId: deploy
+      summary: A typed nullable union of one reference
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              nullable: true
+              oneOf:
+                - $ref: "#/components/schemas/Deployment"
+      responses:
+        "200":
+          description: Deployed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Deployment"}
+  /refresh:
+    post:
+      operationId: refresh
+      summary: A scalar with properties beside it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RefreshRequest"}
+      responses:
+        "204": {description: Refreshed}
+  /workspaces:
+    post:
+      operationId: saveWorkspace
+      summary: A oneOf of one inline object
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Workspace"}
+      responses:
+        "204": {description: Saved}
+  /branches:
+    post:
+      operationId: runBranchOperation
+      summary: A one-reference union with an unmapped discriminator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/MergeBranchOperation"
+              discriminator: {propertyName: type}
+      responses:
+        "204": {description: Ran}
+  /covers/{id}:
+    post:
+      operationId: addCover
+      tags: [covers]
+      summary: An image answer reads no declared example
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CoverUrl"}
+      responses:
+        "200":
+          description: The image
+          content:
+            image/*:
+              schema: {type: string, format: binary}
+  /reports:
+    post:
+      operationId: writeReport
+      tags: [covers]
+      summary: Nor does a text one, of an array's item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ReportLines"}
+      responses:
+        "200":
+          description: The report
+          content:
+            text/plain:
+              schema: {type: string}
+  /level:
+    put:
+      operationId: putLevel
+      summary: A string enum's own example is unread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Level"}
+      responses:
+        "204": {description: Saved}
+    post:
+      operationId: raiseLevel
+      summary: The media type's is read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Level"}
+            example: high
+      responses:
+        "204": {description: Raised}
+  /priority:
+    put:
+      operationId: putPriority
+      summary: So is an integer enum's own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Priority"}
+      responses:
+        "204": {description: Saved}
+  /apps/{id}/status:
+    put:
+      operationId: setStatus
+      summary: An inline string enum
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: string, enum: [start, stop], example: stop}
+      responses:
+        "204": {description: Set}
+  /volume:
+    put:
+      operationId: setVolume
+      summary: An inline string enum alone sends no content type of its own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+    post:
+      operationId: raiseVolume
+      summary: A titled one sends it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {title: Volume level, type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+    patch:
+      operationId: describeVolume
+      summary: So does a described one
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {description: How loud., type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+  /mute:
+    put:
+      operationId: setMute
+      summary: A description on the request body sends none
+      requestBody:
+        required: true
+        description: How loud.
+        content:
+          application/json:
+            schema: {type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+    post:
+      operationId: tryMute
+      summary: An optional one is a required argument
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: string, enum: [quiet, loud]}
+      responses:
+        "204": {description: Set}
+components:
+  schemas:
+    FlagSnapshot:
+      type: object
+      additionalProperties: {type: string, enum: ["on", "off"]}
+    Workload:
+      oneOf:
+        - type: object
+          required: [kind, module]
+          properties:
+            kind: {type: string, enum: [wasm]}
+            module: {type: string}
+        - type: object
+          required: [kind, service]
+          properties:
+            kind: {type: string, enum: [service]}
+            service: {type: string}
+      discriminator: {propertyName: kind}
+    Pet:
+      type: object
+      required: [name, petType]
+      properties:
+        name: {type: string}
+        petType: {type: string}
+      discriminator:
+        propertyName: petType
+        mapping:
+          cat: "#/components/schemas/Cat"
+          dog: "#/components/schemas/Dog"
+    Cat:
+      allOf:
+        - $ref: "#/components/schemas/Pet"
+        - type: object
+          properties:
+            skill: {type: string, enum: [lazy, keen]}
+    Dog:
+      allOf:
+        - $ref: "#/components/schemas/Pet"
+        - type: object
+          properties:
+            packSize: {type: integer}
+    Address:
+      type: object
+      required: [host, port]
+      properties:
+        host: {type: string}
+        port: {type: integer}
+      example: {host: component, port: 123}
+    ItemIds:
+      type: array
+      items: {$ref: "#/components/schemas/ItemId"}
+    ItemId: {type: string, example: 5b7d6cbd}
+    Resources:
+      type: object
+      additionalProperties: {$ref: "#/components/schemas/Resource"}
+      example:
+        "thing:/": {grant: read}
+    Resource:
+      type: object
+      properties:
+        grant: {type: string}
+    Unit: {type: string, example: metres}
+    Attributes:
+      type: object
+      example: {maker: ACME, smart_mode: null, screen: {dimmed: null, width: 1920}}
+    CoverUrl: {type: string, format: uri, example: "https://covers.example.com/1.jpg"}
+    ReportLines:
+      type: array
+      items: {$ref: "#/components/schemas/ItemId"}
+    Level: {type: string, enum: [low, high], example: high}
+    Priority: {type: integer, enum: [1, 2], example: 2}
+    Deployment:
+      type: object
+      properties:
+        image: {type: string}
+    RefreshRequest:
+      type: string
+      required: [refreshToken]
+      properties:
+        refreshToken: {type: string}
+    Workspace:
+      oneOf:
+        - type: object
+          required: [payload, version]
+          properties:
+            payload: {type: string}
+            version: {type: integer}
+    MergeBranchOperation:
+      type: object
+      required: [type, target]
+      properties:
+        type: {type: string, enum: [Merge]}
+        target: {type: string}

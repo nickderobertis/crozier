@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "docs-privacytracker",
+  "corpus_spec_ref": "fa6eac94f58b26379e407bcd1279ab642ae25960",
+  "corpus_spec_url": "https://raw.githubusercontent.com/privacykey/docs-privacytracker/fa6eac94f58b26379e407bcd1279ab642ae25960/api-reference/openapi.yaml"
+}

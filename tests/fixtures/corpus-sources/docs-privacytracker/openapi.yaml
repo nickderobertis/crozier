@@ -1,0 +1,3084 @@
+openapi: 3.1.0
+info:
+  title: privacytracker API
+  version: "0.1.2"
+  description: |
+    HTTP API for [privacytracker](https://github.com/privacykey/privacytracker) —
+    the routes under `app/api/**`. Each route is a thin wrapper over helpers in
+    `lib/`. Mutating routes are protected by a same-origin CSRF check and may
+    require an `X-Auditor-Admin-Token` header when `AUDITOR_ADMIN_TOKEN` is
+    configured.
+
+    This spec covers the public-contract surface — the routes integrators most
+    commonly hit. The full route map (including dev-only and internal routes) is
+    on the [Overview page](/api-reference/introduction).
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+  contact:
+    name: GitHub Issues
+    url: https://github.com/privacykey/privacytracker/issues
+
+servers:
+  - url: http://localhost:3000
+    description: Local development / self-hosted
+
+tags:
+  - name: Apps
+    description: Tracked iOS applications and their privacy labels.
+  - name: Manual apps
+    description: Apps tracked manually rather than via App Store scrape.
+  - name: Search
+    description: Resolve app names through the iTunes Search API.
+  - name: Scrape
+    description: Trigger App Store privacy-label scrapes.
+  - name: Changelog
+    description: Snapshot history and change events.
+  - name: Compare
+    description: Side-by-side comparison and related-app suggestions.
+  - name: Stats
+    description: Dashboard charts (privacy matrix, radar, timeline).
+  - name: Annotations
+    description: Per-app freeform notes with tags and visibility.
+  - name: Verdicts
+    description: Categorical per-app judgements (`safe`, `replace`, `uninstall`).
+  - name: Notifications
+    description: Bell-feed events and per-type notification preferences.
+  - name: Activity
+    description: Append-only activity log (sync events, migrations, exports).
+  - name: Backup
+    description: Export, preview, restore versioned data bundles.
+  - name: Import / export
+    description: Audit bundles, CSV/JSON dumps, import queues.
+  - name: Privacy policy
+    description: Developer privacy-policy fetching, hashing, and AI summarisation.
+  - name: AI
+    description: Provider config testing, model discovery, debug log.
+  - name: Focus & flags
+    description: Audience / goals state plus feature-flag overrides.
+  - name: Profile & preferences
+    description: Privacy profile, accessibility profile, locale, date format, coachmarks.
+  - name: Tasks
+    description: Bulk runner status (sync / wayback / policy).
+  - name: Settings
+    description: General application settings and desktop-only settings.
+  - name: Deployment
+    description: Diagnostics + support bundle for self-hosted instances.
+  - name: Health
+    description: Liveness and readiness probes.
+  - name: Admin
+    description: Destructive admin routes (reset, start-over). Always require both auth layers.
+
+security:
+  - {}
+  - sameOrigin: []
+  - adminToken: []
+
+components:
+  securitySchemes:
+    sameOrigin:
+      type: apiKey
+      in: header
+      name: Origin
+      description: |
+        Same-origin CSRF check. The `Origin` header must match the request host;
+        enforced for every mutating verb (`POST`, `PUT`, `PATCH`, `DELETE`).
+    adminToken:
+      type: apiKey
+      in: header
+      name: X-Auditor-Admin-Token
+      description: |
+        Required when `AUDITOR_ADMIN_TOKEN` is set in the environment, and — on a
+        network-exposed instance — on the sensitive read prefixes listed on the
+        [Overview page](/api-reference/introduction#authentication). Verified with
+        `crypto.timingSafeEqual`. Missing or wrong token returns 401. Failed
+        attempts are recorded in `audit_log` with IP + user agent.
+
+        Browser callers may send the `pt_admin_token` HttpOnly cookie instead;
+        it is accepted everywhere this header is. Obtain it from
+        `POST /api/auth/admin-token/login`.
+    adminTokenCookie:
+      type: apiKey
+      in: cookie
+      name: pt_admin_token
+      description: |
+        HttpOnly, `SameSite=strict`, 8-hour session cookie issued by
+        `POST /api/auth/admin-token/login`. Equivalent to the
+        `X-Auditor-Admin-Token` header on every gated route.
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      description: |
+        Standard error envelope. `error` is a human-readable sentence, **not** a
+        stable machine code — branch on the HTTP status, not on the string.
+        A few routes add extra structured fields alongside it; those are
+        documented on the operation that returns them.
+      properties:
+        error:
+          type: string
+          description: Human-readable message. Not stable across releases.
+          example: Admin token required
+
+    App:
+      type: object
+      required: [id, name, url, changeCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Apple track ID extracted from `/id<digits>/` in the App Store URL.
+          example: 324684580
+        name:
+          type: string
+          example: Spotify - Music and Podcasts
+        bundleId:
+          type: string
+          nullable: true
+          example: com.spotify.client
+        developer:
+          type: string
+          nullable: true
+          example: Spotify Ltd.
+        url:
+          type: string
+          format: uri
+          example: https://apps.apple.com/us/app/spotify-music-and-podcasts/id324684580
+        privacyPolicyUrl:
+          type: string
+          format: uri
+          nullable: true
+        firstSeen:
+          type: integer
+          format: int64
+          description: Unix timestamp (ms) of first scrape.
+        changeCount:
+          type: integer
+          description: Unacknowledged change events. Drives the bell badge.
+          example: 2
+
+    AppsPage:
+      type: object
+      description: |
+        Paginated envelope returned by `GET /api/apps` when `limit` is
+        supplied. Added in the large-fleet pagination work; the bare-array
+        form remains the default when `limit` is absent.
+      required: [apps, total, limit, offset]
+      properties:
+        apps:
+          type: array
+          items:
+            $ref: "#/components/schemas/App"
+        total:
+          type: integer
+          description: Total tracked apps in the fleet (not just this page).
+          example: 5000
+        limit:
+          type: integer
+          example: 500
+        offset:
+          type: integer
+          example: 0
+        meta:
+          type: object
+          description: |
+            Present only when `meta=grid` was requested. Per-app side-band
+            maps keyed by app id, scoped to this page's apps — an absent key
+            means "no data" (no badge / undecided / no pending changes / no
+            device links).
+          properties:
+            profileBadges:
+              type: object
+              additionalProperties: true
+              description: appId → privacy-profile match badge.
+            pendingChangeCategoriesByApp:
+              type: object
+              additionalProperties: true
+              description: |
+                appId → `{ privacy, accessibility, policy }` booleans for
+                unacknowledged changes to review. `policy` comes from a
+                flagged privacy-policy change, and only a text change recorded
+                while `flag.notifications.types.policy_updates` is on (off by
+                default) is flagged.
+            userVerdicts:
+              type: object
+              additionalProperties:
+                type: string
+                enum: [safe, replace, uninstall]
+              description: appId → the user's own verdict.
+            appDeviceMap:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+              description: appId → linked device ids.
+
+    PrivacyType:
+      type: object
+      required: [name, categories]
+      properties:
+        name:
+          type: string
+          example: Data Linked to You
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrivacyCategory"
+
+    PrivacyCategory:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          example: Location
+        purposes:
+          type: array
+          items:
+            type: string
+          example: [Analytics, App Functionality]
+
+    SearchResult:
+      type: object
+      required: [trackId, trackName, sellerName, artworkUrl, url]
+      properties:
+        trackId:
+          type: integer
+          format: int64
+        trackName:
+          type: string
+        sellerName:
+          type: string
+        bundleId:
+          type: string
+          nullable: true
+        artworkUrl:
+          type: string
+          format: uri
+        url:
+          type: string
+          format: uri
+
+    ScrapeRequest:
+      type: object
+      required: [urls]
+      properties:
+        urls:
+          type: array
+          items:
+            type: string
+            format: uri
+          example:
+            - https://apps.apple.com/us/app/spotify-music-and-podcasts/id324684580
+        resync:
+          type: boolean
+          default: false
+          description: Re-scrape an app already in the database (produces change notifications).
+
+    ScrapeResult:
+      type: object
+      required: [scraped, errors]
+      properties:
+        scraped:
+          type: array
+          items:
+            $ref: "#/components/schemas/App"
+        errors:
+          type: array
+          items:
+            type: object
+            required: [url, error]
+            properties:
+              url:
+                type: string
+                format: uri
+              error:
+                type: string
+
+    ChangeEntry:
+      type: object
+      required: [type, description]
+      description: |
+        One change entry, as the changelog feed and notifications return it.
+        `type` and `category` say what changed. There is no `kind` field.
+      example:
+        type: added
+        description: '"Data Linked to You" now collects: Location'
+      properties:
+        type:
+          type: string
+          description: |
+            `added` or `removed` for a privacy-label or accessibility
+            change, `modified` for an age-rating change, `policy` for a
+            privacy-policy event and `wayback` for a historical-import
+            attempt. Those five are the change types. Notifications of other
+            kinds carry a single entry with its own `type`, listed under
+            `Notification.change_summary`, and the per-type flags don't
+            filter those.
+          example: added
+        category:
+          type: string
+          enum: [privacy-label, privacy-policy, accessibility, age-rating]
+          description: |
+            Left out on privacy-label changes. The app reads a missing
+            category as `privacy-label`.
+        description:
+          type: string
+          description: The change as one English sentence. Every entry has one.
+          example: '"Data Linked to You" now collects: Location'
+        details:
+          type: array
+          items:
+            type: string
+          description: |
+            Extra lines. An `added` entry for a whole new privacy type lists
+            the type's data categories, but lists none when the new type
+            arrives with no categories yet. So `details` doesn't tell a whole
+            new privacy type from a category added to a type that was already
+            there; the `New privacy label: ` prefix on `description` is what
+            does. A privacy-policy entry gives the word count, how the text
+            was fetched and what to do next.
+        policy_event:
+          type: string
+          enum: [first, same, changed, error]
+          description: |
+            On `privacy-policy` entries. Only a `changed` event is flagged as a
+            change or notified, and only while
+            `flag.notifications.types.policy_updates` is on. Snapshots flagged
+            by earlier versions can also hold `first` or `error`.
+        policy_version_id:
+          type: string
+          description: On `privacy-policy` entries, the id of the stored policy version.
+
+    ChangelogRow:
+      type: object
+      required: [id, appId, appName, appIconUrl, appDeveloper, scrapedAt, source, triggeredBy, entry]
+      description: |
+        One change entry from the universal changelog feed, with the app and
+        the snapshot it came from. A snapshot that recorded several changes
+        gives one row for each.
+      properties:
+        id:
+          type: string
+          description: The snapshot's id and the entry's position in it, joined by a colon.
+          example: "0f3a6c1e-2b9d-4e57-8a41-6d2c9b7e5f10:0"
+        appId:
+          type: string
+          description: Apple's numeric track ID, as a string.
+          example: "324684580"
+        appName:
+          type: string
+          example: Spotify - Music and Podcasts
+        appIconUrl:
+          type: string
+          format: uri
+          nullable: true
+        appDeveloper:
+          type: string
+          nullable: true
+          example: Spotify Ltd.
+        scrapedAt:
+          type: integer
+          format: int64
+          description: |
+            When the snapshot was taken (Unix ms). For a Wayback row, the date
+            of the archive capture.
+          example: 1789776000000
+        source:
+          type: string
+          enum: [live, wayback]
+          description: "`wayback` marks a snapshot back-filled from the Internet Archive."
+        triggeredBy:
+          type: string
+          nullable: true
+          enum: [scheduled, manual, import, wayback, sample, null]
+          description: |
+            What started the scrape. `sample` marks development seed data.
+            Null on privacy-policy entries and on live rows written before the
+            app recorded a trigger.
+        entry:
+          $ref: "#/components/schemas/ChangeEntry"
+
+    BackupBundle:
+      type: object
+      description: |
+        Versioned export of every app, label, snapshot, annotation,
+        notification, focus state, and feature-flag override. Restorable into
+        any release that understands this bundle format or a later one.
+
+        Exported envelopes also carry a `signature` object (HMAC-SHA256 over
+        the canonicalised envelope, keyed per install). Restoring a bundle
+        whose signature doesn't match the target install requires
+        `allowUntrusted` — see `POST /api/backup/restore`.
+      properties:
+        version:
+          type: integer
+          description: Bundle format version — not the app version.
+          example: 1
+        exportedAt:
+          type: integer
+          format: int64
+        apps:
+          type: array
+          items:
+            $ref: "#/components/schemas/App"
+        # Other top-level keys (snapshots, annotations, notifications, settings,
+        # feature_flag_overrides) are stable shapes documented in lib/audit-bundle.ts
+        # but elided here for brevity.
+
+    TasksActive:
+      type: object
+      required: [wayback, sync, policy]
+      properties:
+        wayback:
+          $ref: "#/components/schemas/BulkRunnerStatus"
+        sync:
+          $ref: "#/components/schemas/BulkRunnerStatus"
+        policy:
+          $ref: "#/components/schemas/BulkRunnerStatus"
+
+    BulkRunnerStatus:
+      type: object
+      required: [running]
+      properties:
+        running:
+          type: boolean
+        initiator:
+          type: string
+          nullable: true
+          enum: [manual, scheduled, resume, null]
+        currentAppName:
+          type: string
+          nullable: true
+        runId:
+          type: string
+          nullable: true
+        summary:
+          type: object
+          nullable: true
+          properties:
+            total:
+              type: integer
+            completed:
+              type: integer
+            failed:
+              type: integer
+            skipped:
+              type: integer
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+          example: ok
+
+    ReadyResponse:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        checks:
+          type: object
+          additionalProperties: true
+          description: |
+            Per-check detail from the deployment diagnostics — which probe
+            failed and why. Shape is diagnostic output, not a stable contract.
+
+    ManualApp:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: Locally-generated identifier (UUID).
+          example: 3d6f0c8c-9b6e-4a78-9c3d-1d5b9c8e3a02
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+          nullable: true
+        privacyPolicyUrl:
+          type: string
+          format: uri
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+
+    Annotation:
+      type: object
+      required: [id, appId, body, visibility, tag, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        appId:
+          type: integer
+          format: int64
+        body:
+          type: string
+          description: Markdown.
+        tag:
+          type: string
+          enum: [concern, positive, follow_up, other]
+        visibility:
+          type: string
+          enum: [export, private]
+          description: Notes flagged `private` are unconditionally excluded from audit-bundle exports.
+        updatedAt:
+          type: integer
+          format: int64
+        deletedAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: Set during the 30-second soft-delete window; null if active.
+
+    Verdict:
+      type: object
+      required: [appId, verdict, updatedAt]
+      description: |
+        A user's categorical judgement about one app. Stored in `app_verdicts`,
+        with a `CHECK` constraint pinning `verdict` to the three values below.
+      properties:
+        appId:
+          type: string
+          description: Apple's numeric track ID, as a string.
+          example: "324684580"
+        verdict:
+          type: string
+          enum: [safe, replace, uninstall]
+        rationale:
+          type: string
+          nullable: true
+        source:
+          type: string
+          enum: [user, imported]
+          description: |
+            `imported` rows come from an audit bundle, not from this endpoint.
+          readOnly: true
+        sourceName:
+          type: string
+          nullable: true
+          description: Recommender display name when `source` is `imported`; null otherwise.
+          readOnly: true
+        setAt:
+          type: integer
+          format: int64
+          readOnly: true
+        updatedAt:
+          type: integer
+          format: int64
+
+    Notification:
+      type: object
+      required: [id, app_id, app_name, change_summary, created_at, read, stale, iconUrl]
+      description: |
+        One row of the bell feed, with the database's column names. There is
+        no `kind` field: what a notification is about is in `change_summary`.
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 5b0c2f8e-3a47-4d1e-9f3c-2b8e6a1d7c90
+        app_id:
+          type: string
+          nullable: true
+          description: |
+            Apple's numeric track ID, or one of these synthetic ids:
+            `__sync_resume__`, `__wayback_resume__`, `__policy_resume__`,
+            `__import__`, `__manual_apps__`, `__ai_timeout__`,
+            `__parser_fallthrough__`.
+          example: "324684580"
+        app_name:
+          type: string
+          description: |
+            The app's name when the notification was written, or a label
+            such as `App Store sync` or `Import finished`.
+          example: Spotify - Music and Podcasts
+        change_summary:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChangeEntry"
+          description: |
+            What the notification is about. A label change lists every change
+            one sync found: privacy-label entries, which have no `category`,
+            plus any `accessibility` and `age-rating` entries. A privacy-policy
+            text change has one entry with `type` `policy`, `category`
+            `privacy-policy` and `policy_event` `changed`. It's written only
+            while `flag.notifications.types.policy_updates` is on.
+
+            Every other notification has one entry whose `type` names it:
+            `sync_resumed` or `sync_stale_cleared` after a restart (and the
+            `wayback_` and `policy_` equivalents), `import_completed`,
+            `manual_apps_prompt`, `ai_timeout`, `profile_mismatch`,
+            `version_update` or `parser_fallthrough`. These entries carry
+            their own fields beside `description`, such as `appsRemaining`
+            and `totalApps` on a resume notice.
+
+            The server filters entries by the four
+            `flag.notifications.types.*` flags, and only an entry whose
+            `type` is one of the five change types (`added`, `removed`,
+            `modified`, `policy`, `wayback`) is filtered at all. Among those,
+            `privacy-policy` entries follow `policy_updates`, `accessibility`
+            entries follow `accessibility_changes`, an `added` entry whose
+            `description` starts `New privacy label: ` follows
+            `new_privacy_types`, and every other one follows `label_changes`.
+            An `added` entry for a category added to a type that was already
+            there is a `label_changes` entry, not a `new_privacy_types` one;
+            `details` doesn't decide this, because it's the whole-new type
+            that carries the category titles. Entries whose flag is off are
+            removed, and a notification left with none is dropped.
+
+            The single-entry notifications above carry a `type` outside those
+            five, so none of the four flags governs them and they stay in the
+            list and the unread count whatever the flags are set to. So does
+            an entry with a `type` this list doesn't name. The bell applies
+            the user's own switch for each of them instead, as
+            `GET /api/notifications` describes.
+        created_at:
+          type: integer
+          format: int64
+          description: Unix timestamp (ms).
+          example: 1789776000000
+        read:
+          type: integer
+          enum: [0, 1]
+          description: 1 once the notification has been marked read.
+        stale:
+          type: integer
+          enum: [0, 1]
+          description: |
+            1 once an import row that pointed at this app is re-matched to a
+            different App Store listing. The bell shows these rows faded and
+            struck through.
+        iconUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: |
+            Icon of the tracked app with this `app_id`. Null for synthetic
+            ids, for apps no longer tracked and for apps with no stored icon.
+
+    NotificationPrefs:
+      type: object
+      required: [prefs, stored, defaults]
+      description: |
+        Per-type notification switches under two sets of names. The four
+        snake_case keys are the `flag.notifications.types.*` feature flags.
+        The nine camelCase keys are the types the Settings view and the bell
+        use. Two types are in both sets: `labelChanges` is the same switch as
+        `label_changes`, and `policyUpdates` the same as `policy_updates`.
+        The other seven camelCase types are stored in the
+        `notification_prefs` setting. Privacy-policy text changes are opt-in: `policy_updates` and
+        `policyUpdates` stay false until
+        `flag.notifications.types.policy_updates` is on.
+      properties:
+        prefs:
+          type: object
+          description: |
+            Every switch's current value, in this order: the four snake_case
+            flag keys, each resolved through the flag cascade (your override,
+            then the focus default, then the hard default), then all nine
+            camelCase keys. `labelChanges` and `policyUpdates` repeat their
+            flags' values. The other seven come from `notification_prefs`,
+            with `defaults` filling any type that was never saved. If the flag
+            resolver fails, `prefs` holds only the camelCase keys saved in
+            `notification_prefs`.
+          properties:
+            label_changes:
+              type: boolean
+              example: true
+            policy_updates:
+              type: boolean
+              description: Privacy-policy text changes. Off by default.
+              example: false
+            accessibility_changes:
+              type: boolean
+              description: Off unless your focus includes accessibility.
+              example: false
+            new_privacy_types:
+              type: boolean
+              example: true
+            labelChanges:
+              type: boolean
+              description: Same value as `label_changes`.
+              example: true
+            profileMismatch:
+              type: boolean
+              example: true
+            policyUpdates:
+              type: boolean
+              description: Same value as `policy_updates`.
+              example: false
+            versionUpdates:
+              type: boolean
+              example: true
+            importCompleted:
+              type: boolean
+              example: true
+            manualAppsPrompt:
+              type: boolean
+              example: true
+            aiTimeout:
+              type: boolean
+              example: true
+            jobResumed:
+              type: boolean
+              description: |
+                The `sync_resumed`, `wayback_resumed`, `policy_resumed` and
+                `*_stale_cleared` notices. Hiding them doesn't stop the job
+                resuming; `flag.notifications.resume.enabled` is the separate
+                switch for whether those rows are written at all.
+              example: true
+            parserFallthrough:
+              type: boolean
+              description: The `parser_fallthrough` warning.
+              example: true
+        stored:
+          type: object
+          description: Same values as `prefs`.
+          additionalProperties:
+            type: boolean
+        defaults:
+          type: object
+          description: |
+            The Settings view's defaults, keyed by its own type names. Fixed
+            values, not the flags' resolved state.
+          additionalProperties:
+            type: boolean
+          example:
+            labelChanges: true
+            profileMismatch: true
+            policyUpdates: false
+            versionUpdates: true
+            importCompleted: true
+            manualAppsPrompt: true
+            aiTimeout: true
+            jobResumed: true
+            parserFallthrough: true
+
+    Focus:
+      type: object
+      required: [audience]
+      description: |
+        Audience + goal booleans, flat — the goals are top-level fields, not a
+        nested object. `monitor` and `cleanup` were formerly `understand` and
+        `declutter`; the boot migration re-keys stored rows.
+      properties:
+        audience:
+          type: string
+          enum: [self, loved_one, guardian]
+        monitor:
+          type: boolean
+          default: false
+        cleanup:
+          type: boolean
+          default: false
+        minimal:
+          type: boolean
+          default: false
+          description: Mutually exclusive with `monitor` and `cleanup`.
+        accessibility:
+          type: boolean
+          default: false
+          description: Modifier — combines with any primary goal.
+        workflow:
+          type: string
+          enum: [self_monitor, self_cleanup, other_handoff, other_monitor, custom]
+          description: |
+            Inferred from audience + goals when omitted on write, collapsing to
+            `custom` where the answer is ambiguous. `other_handoff` is what
+            unlocks audit-bundle export.
+        childAgeBand:
+          type: string
+          nullable: true
+          description: Guardian-only age band. Empty string or null clears it.
+        aiConfigured:
+          type: boolean
+          readOnly: true
+          description: Derived from `ai_provider`. Read-only.
+
+    FeatureFlagsSnapshot:
+      type: object
+      additionalProperties:
+        type: string
+        enum: [on, off, collapsed]
+      description: |
+        Resolved values for every flag the current build knows about. Keys follow
+        `flag.<surface>.<area>.<feature>`; values are the resolution after
+        hard-default → audience → goals → accessibility → runtime → override.
+
+    PrivacyProfile:
+      type: object
+      description: Tolerances the user has set for data collection, sharing, retention, etc. Shape lives in the source.
+      additionalProperties: true
+
+    AccessibilityProfile:
+      type: object
+      description: Per-user accessibility preferences (high contrast, reduced motion, etc.).
+      additionalProperties: true
+
+    Preferences:
+      type: object
+      description: General per-user preferences not covered by focus or profiles.
+      additionalProperties: true
+
+    StatsResponse:
+      type: object
+      description: |
+        Shape varies per stats endpoint (`/api/stats/matrix`, `/api/stats/radar`,
+        `/api/stats/timeline`). Each is a typed payload consumed by the matching
+        chart component in `app/components/charts/`.
+      additionalProperties: true
+
+    ActivityRow:
+      type: object
+      required: [id, kind, at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          example: sync_completed
+        at:
+          type: integer
+          format: int64
+        appId:
+          type: integer
+          format: int64
+          nullable: true
+        details:
+          type: object
+          additionalProperties: true
+
+    AuditBundle:
+      type: object
+      description: |
+        Curated export for sharing apps + labels + AI summaries + exportable
+        annotations. Private notes (`visibility = 'private'`) are excluded by
+        SQL filter at build time. Recipient imports via
+        `POST /api/import/audit-bundle`. See [Security & trust → Audit-bundle
+        export threat model](/security#audit-bundle-export-threat-model).
+      additionalProperties: true
+
+    BackupSnapshotsConfig:
+      type: object
+      properties:
+        cadence:
+          type: string
+          enum: [off, daily, weekly, monthly]
+        retention:
+          type: integer
+          minimum: 1
+          maximum: 30
+          description: How many recent snapshots to keep.
+
+    DeploymentDiagnostics:
+      type: object
+      description: |
+        Safe-to-share deployment diagnostics — privacytracker version, Node
+        version, OS, DB path, schema version, sync state, mutex states. Never
+        includes annotations, AI keys, or app names.
+      additionalProperties: true
+
+paths:
+  /api/auth/admin-token/login:
+    post:
+      tags: [Admin]
+      summary: Exchange the admin token for a session cookie
+      description: |
+        Constant-time compares the supplied token against `AUDITOR_ADMIN_TOKEN`
+        and, on a match, sets `pt_admin_token` — HttpOnly, `SameSite=strict`,
+        `Secure` over HTTPS, 8-hour max-age. Every route that accepts the
+        `X-Auditor-Admin-Token` header accepts this cookie instead.
+
+        Exempt from the non-local admin gate (it is how a caller obtains the
+        cookie), but same-origin is still required. Rate-limited to 5 attempts
+        per minute per client, with an IP-independent backstop of 100 failed
+        attempts per 15 minutes.
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: Cookie set.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              example: pt_admin_token=…; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        "400":
+          description: Body malformed or token missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Token did not match.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Same-origin check failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Per-client limit or the global brute-force backstop tripped.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "`AUDITOR_ADMIN_TOKEN` is not configured on the server."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/auth/admin-token/logout:
+    post:
+      tags: [Admin]
+      summary: Clear the admin-token session cookie
+      description: |
+        Server-side counterpart to login — the cookie is HttpOnly, so JavaScript
+        cannot delete it. Same-origin required.
+      security:
+        - sameOrigin: []
+      responses:
+        "200":
+          description: Cookie cleared.
+        "403":
+          description: Same-origin check failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/auth/admin-token/status:
+    get:
+      tags: [Admin]
+      # No trailing "?": Mintlify slugifies the summary into the page route, and a
+      # question mark is a query separator, so the generated page 404s at export.
+      summary: Read admin-token and unlock status
+      description: Never returns the token itself.
+      responses:
+        "200":
+          description: Session state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configured, unlocked]
+                properties:
+                  configured:
+                    type: boolean
+                    description: "`AUDITOR_ADMIN_TOKEN` is set on the server."
+                  unlocked:
+                    type: boolean
+                    description: This request carried a valid cookie or header.
+
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      description: "Returns 200 with `{ status: \"ok\" }` whenever the process is responding and a one-row SQLite ping succeeds; 503 with `{ status: \"degraded\" }` otherwise. Used for cheap uptime checks."
+      responses:
+        "200":
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: DB ping failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe
+      description: |
+        Returns 200 with `{ status: "ready" }` only when the database is
+        reachable **and** the data directory is writable; otherwise 503 with
+        `{ status: "not_ready" }` and the failing entries in `checks`. Used by
+        container healthchecks and reverse-proxy readiness gates.
+      responses:
+        "200":
+          description: Healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+        "503":
+          description: Not ready (DB unreachable or data dir not writable).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+
+  /api/apps:
+    get:
+      tags: [Apps]
+      summary: List tracked apps
+      description: |
+        Without `limit`, returns the complete fleet as a bare JSON array —
+        the legacy form, kept stable for existing consumers. Its response
+        size grows linearly with the fleet (~0.7 KB per app), so for
+        installs tracking more than ~1,000 apps prefer the paginated form:
+        the presence of `limit` switches the response to an
+        `{ apps, total, limit, offset }` envelope. Pages are ordered by app
+        name (then id), so `offset` paging is deterministic across requests.
+
+        Pass `devices` to restrict any list form to apps on particular
+        devices. Without it the response always covers the whole library,
+        whatever device is picked in the app's device menu.
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+          description: |
+            Page size (1–500). Supplying this parameter opts into the
+            paginated envelope response; values outside the range return 400.
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: |
+            Row offset into the name-ordered fleet. Only meaningful together
+            with `limit`. An offset past the end returns an empty page, not
+            an error.
+        - in: query
+          name: meta
+          schema:
+            type: string
+            enum: [grid]
+          description: |
+            With `meta=grid` (and `limit`), the envelope gains a `meta`
+            object carrying the per-app side-band maps the apps grid
+            renders — profile badges, user verdicts, pending-change
+            breakdown, and device links — scoped to the returned page.
+        - in: query
+          name: view
+          schema:
+            type: string
+            enum: [grouped]
+          description: Returns the grouped privacy view used by dashboards.
+        - in: query
+          name: devices
+          schema:
+            type: string
+          description: |
+            Restricts every list form — the bare array, the paginated
+            envelope, and `view=grouped` — to apps on the given devices: a
+            comma-separated list of device IDs, optionally including
+            `unattached` for apps linked to no device, or `all`. In the
+            envelope, `total` counts the restricted set and pages are drawn
+            from it, so `offset` paging stays consistent. Opt-in: omitting it
+            always returns the whole library. IDs that don't match a device
+            are ignored; if nothing matches, the whole library is returned.
+            See [Devices](/devices).
+      responses:
+        "200":
+          description: |
+            Bare array of apps (no `limit`), or a pagination envelope
+            (with `limit`).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: "#/components/schemas/App"
+                  - $ref: "#/components/schemas/AppsPage"
+        "400":
+          description: Invalid `limit` or `offset`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags: [Apps]
+      summary: Delete an app
+      description: |
+        Removes the app and its snapshots. Destructive — requires same-origin
+        and (if configured) the admin token.
+      security:
+        - sameOrigin: []
+          adminToken: []
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Deleted.
+        "401":
+          description: "Admin token required but missing or invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "Same-origin CSRF check failed."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/search:
+    post:
+      tags: [Search]
+      summary: Resolve app names to App Store candidates
+      description: Hits Apple's iTunes Search API and ranks the results.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  example: spotify
+                country:
+                  type: string
+                  default: us
+                  example: us
+      responses:
+        "200":
+          description: Ranked list of matches.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchResult"
+
+  /api/scrape:
+    post:
+      tags: [Scrape]
+      summary: Scrape App Store privacy labels
+      description: |
+        Fetches each App Store URL, parses the privacy section, and persists
+        the result. With `resync: true`, re-scrapes apps already in the DB and
+        produces change notifications.
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScrapeRequest"
+      responses:
+        "200":
+          description: Scrape complete.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScrapeResult"
+        "429":
+          description: |
+            Rate-limited. Two causes: privacytracker's own per-client limiter
+            (30 requests/minute on this route), or Apple rate-limiting the
+            upstream fetch. The internal limiter sets `Retry-After` and clears
+            within its window; Apple's cooldown is longer.
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Set by the internal limiter.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/changelog:
+    get:
+      tags: [Changelog]
+      summary: Read the universal changelog feed
+      description: |
+        Every recorded change across all tracked apps, one row per change
+        entry, newest snapshot first. Only snapshots flagged as having
+        changes are read: label, accessibility and age-rating changes from
+        syncs, label changes back-filled from the Internet Archive, and
+        privacy-policy text changes flagged while
+        `flag.notifications.types.policy_updates` was on. Wayback import
+        attempts aren't changes, so the `wayback` type and the
+        `wayback-attempt` category never match.
+
+        The feed reads the newest `limit` × 8 of those snapshots (4,000 at
+        most), filters their entries, then applies `offset` and `limit`. On
+        a long history, `total` counts only the entries in those snapshots,
+        and paging with `offset` stops there.
+      parameters:
+        - in: query
+          name: from
+          schema:
+            type: integer
+            format: int64
+          description: Only snapshots taken at or after this time (Unix ms).
+        - in: query
+          name: to
+          schema:
+            type: integer
+            format: int64
+          description: Only snapshots taken at or before this time (Unix ms).
+        - in: query
+          name: appId
+          schema:
+            type: string
+          description: |
+            Only this app's changes (Apple's numeric track ID). Ignored unless
+            it contains only letters, digits, `_` and `-`.
+          example: "324684580"
+        - in: query
+          name: type
+          schema:
+            type: string
+          description: |
+            Comma-separated entry types to include: `added`, `removed`,
+            `modified`, `policy`, `wayback`. Other values are dropped, and if
+            none are left, every type is returned.
+          example: "added,removed"
+        - in: query
+          name: category
+          schema:
+            type: string
+          description: |
+            Comma-separated entry categories to include: `privacy-label`,
+            `privacy-policy`, `wayback-attempt`, `accessibility`. An entry
+            with no `category` counts as `privacy-label`. Other values,
+            `age-rating` included, are dropped, and if none are left, every
+            category is returned.
+          example: accessibility
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 500
+          description: Page size. Larger values are treated as 500.
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Entries to skip from the start of the filtered list.
+      responses:
+        "200":
+          description: One row per change entry, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows, total]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ChangelogRow"
+                  total:
+                    type: integer
+                    description: |
+                      Matching entries before `offset` and `limit` were
+                      applied, within the snapshots the feed read.
+                    example: 42
+
+  /api/apps/{id}/acknowledge:
+    post:
+      tags: [Apps]
+      summary: Mark an app's changes acknowledged
+      description: Resets `apps.changeCount` to 0 for this app.
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Acknowledged.
+
+  /api/apps/{id}/import-history:
+    post:
+      tags: [Apps]
+      summary: Import Wayback history for one app
+      description: Walks each calendar quarter from Q1 2021 (1 February 2021) forward and pulls the closest archive.org capture.
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Import complete.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  imported:
+                    type: integer
+                  skipped_no_capture:
+                    type: integer
+                  snapshotsRequested:
+                    type: integer
+    delete:
+      tags: [Apps]
+      summary: Purge Wayback rows for one app
+      security:
+        - sameOrigin: []
+          adminToken: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Wayback rows deleted.
+
+  /api/wayback/import-all:
+    get:
+      tags: [Tasks]
+      summary: Inspect bulk Wayback import status
+      responses:
+        "200":
+          description: Current run state, including resume metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkRunnerStatus"
+    post:
+      tags: [Tasks]
+      summary: Start a bulk Wayback import
+      description: |
+        Walks every tracked app. With `?stream=1`, emits NDJSON events:
+        `batch-start`, `app-start`, `target`, `app-done`, `summary`.
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: query
+          name: stream
+          schema:
+            type: integer
+            enum: [0, 1]
+      responses:
+        "200":
+          description: Run started (or NDJSON event stream if `stream=1`).
+    delete:
+      tags: [Tasks]
+      summary: Wipe every Wayback row
+      security:
+        - sameOrigin: []
+          adminToken: []
+      responses:
+        "200":
+          description: All wayback-sourced snapshots deleted.
+
+  /api/tasks/active:
+    get:
+      tags: [Tasks]
+      summary: Unified bulk-runner status
+      description: |
+        Single snapshot of all three bulk runners. Polled every 4 seconds by
+        the in-app TaskCenter widget.
+      responses:
+        "200":
+          description: Status of sync, wayback, and policy runners.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TasksActive"
+
+  /api/policy/sync-all:
+    get:
+      tags: [Privacy policy]
+      summary: Inspect bulk policy-sync status
+      responses:
+        "200":
+          description: Current run state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkRunnerStatus"
+    post:
+      tags: [Privacy policy]
+      summary: Start a bulk policy sync
+      description: Re-fetches every app's privacy policy, hashes it, and re-summarises only when the hash changes.
+      security:
+        - sameOrigin: []
+      responses:
+        "200":
+          description: Run started.
+
+  /api/policy/regenerate:
+    post:
+      tags: [Privacy policy]
+      summary: Force-regenerate AI summaries
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appIds]
+              properties:
+                appIds:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+      responses:
+        "200":
+          description: Regeneration enqueued.
+
+  /api/backup/export:
+    get:
+      tags: [Backup]
+      summary: Export a versioned backup bundle
+      description: |
+        Returns a JSON bundle with every app, label, snapshot, annotation,
+        notification, focus state, and feature-flag override. Signed with this
+        install's key, so it restores here without extra flags.
+
+        This read requires the admin token whenever `AUDITOR_ADMIN_TOKEN` is
+        set OR the instance is network-exposed. `/api/backup/` is one of the
+        proxy's gated read prefixes, and this handler additionally checks
+        `adminTokenConfigured() || isNetworkExposed()` — so a loopback-only
+        install with a token configured still gets a 401.
+      security:
+        - {}
+        - adminToken: []
+        - adminTokenCookie: []
+      responses:
+        "200":
+          description: JSON bundle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupBundle"
+        "401":
+          description: "Admin token required (configured or network-exposed) and missing or invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/backup/preview:
+    post:
+      tags: [Backup]
+      summary: Preview a bundle before restore
+      description: |
+        Read-only — returns a summary of what would be replaced if this bundle
+        were restored. Use before calling `POST /api/backup/restore`.
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupBundle"
+      responses:
+        "200":
+          description: Preview of the restore impact.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  appCount:
+                    type: integer
+                  snapshotCount:
+                    type: integer
+                  annotationCount:
+                    type: integer
+                  bundleVersion:
+                    type: string
+
+  /api/backup/restore:
+    post:
+      tags: [Backup]
+      summary: Restore a backup bundle
+      description: |
+        Wipes the existing database and reloads from the bundle. There is no
+        `confirm` parameter — the typed `RESTORE` step exists only in the
+        browser UI, so an API call restores immediately.
+
+        Envelopes are HMAC-signed with a key unique to the exporting install.
+        A bundle from anywhere else fails verification and is rejected with
+        409 unless `allowUntrusted` is set.
+
+        Rate-limited to 3 attempts per 10 minutes.
+      security:
+        - sameOrigin: []
+          adminToken: []
+      parameters:
+        - in: query
+          name: allowUntrusted
+          required: false
+          schema:
+            type: string
+            enum: ["1", "true"]
+          description: |
+            Restore a bundle whose signature doesn't match this install.
+            Equivalent to the `x-allow-untrusted-backup` header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupBundle"
+      responses:
+        "200":
+          description: Restore complete.
+        "400":
+          description: Bundle malformed or a newer format than this app supports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "Admin token required but missing or invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            Either the bundle didn't originate on this install (see `code`), or
+            a sync is in flight.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - type: object
+                    properties:
+                      code:
+                        type: string
+                        enum: [untrusted_backup]
+                      signaturePresent:
+                        type: boolean
+                        description: False when the bundle carried no signature at all.
+        "429":
+          description: More than 3 restore attempts in 10 minutes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/sync/status:
+    get:
+      tags: [Tasks]
+      summary: Read scheduled-sync status
+      responses:
+        "200":
+          description: Current scheduler state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  isDue:
+                    type: boolean
+                  lastRunAt:
+                    type: integer
+                    format: int64
+                    nullable: true
+                  nextRunAt:
+                    type: integer
+                    format: int64
+                    nullable: true
+                  cadence:
+                    type: string
+                    enum: [daily, weekly, off]
+
+  /api/sync/trigger:
+    post:
+      tags: [Tasks]
+      summary: Start a live App Store sync
+      description: Re-scrapes every tracked app. Honours the `sync_running` mutex; returns 409 if a sync is already in flight.
+      security:
+        - sameOrigin: []
+      responses:
+        "200":
+          description: Sync started.
+        "409":
+          description: Another sync is in progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/reset:
+    post:
+      tags: [Admin]
+      summary: Reset application data
+      description: Wipes every tracked app and snapshot. Settings (focus, AI provider, feature flags) are preserved.
+      security:
+        - sameOrigin: []
+          adminToken: []
+      responses:
+        "200":
+          description: Reset complete.
+        "401":
+          description: "Admin token required but missing or invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "Same-origin CSRF check failed."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "A sync is currently running."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "More than 30 reset attempts in 10 minutes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/admin/start-over:
+    post:
+      tags: [Admin]
+      summary: Full start-over flow
+      description: Wipes all data including settings and routes the user back to onboarding. Stronger than `/api/reset`.
+      security:
+        - sameOrigin: []
+          adminToken: []
+      responses:
+        "200":
+          description: Start-over complete.
+        "401":
+          description: "Admin token required but missing or invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "Same-origin CSRF check failed."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/apps/{id}/history-stats:
+    get:
+      tags: [Apps]
+      summary: Per-app history aggregates
+      description: |
+        Returns timeline aggregate widgets — `categoryTrend` (added/removed
+        per quarter) and `quarterly` (change-event counts for the sparkline).
+        Calendar quarters are aligned to Q1 2021 (1 February 2021), the earliest era Apple's HTML carries privacy nutrition labels.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Aggregates for the app's timeline.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categoryTrend:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        quarter:
+                          type: string
+                          example: "2021-Q1"
+                        added:
+                          type: integer
+                        removed:
+                          type: integer
+                  quarterly:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        quarter:
+                          type: string
+                        changes:
+                          type: integer
+
+  /api/manual-apps:
+    get:
+      tags: [Manual apps]
+      summary: List manually-tracked apps
+      responses:
+        "200":
+          description: Manual app list.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  apps:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ManualApp"
+    post:
+      tags: [Manual apps]
+      summary: Create a manually-tracked app
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualApp"
+      responses:
+        "200":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualApp"
+
+  /api/manual-apps/{id}:
+    get:
+      tags: [Manual apps]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Manual app detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualApp"
+    put:
+      tags: [Manual apps]
+      summary: Update a manual app
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualApp"
+      responses:
+        "200":
+          description: Updated.
+    delete:
+      tags: [Manual apps]
+      summary: Delete a manual app
+      security:
+        - sameOrigin: []
+          adminToken: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted.
+
+  /api/manual-apps/{id}/scrape:
+    post:
+      tags: [Manual apps]
+      summary: Re-scrape a manual app's policy URL
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scrape complete.
+
+  /api/compare:
+    get:
+      tags: [Compare]
+      summary: Compare data across tracked apps
+      parameters:
+        - in: query
+          name: appIds
+          required: true
+          schema:
+            type: array
+            items:
+              type: integer
+              format: int64
+          style: form
+          explode: false
+          description: Comma-separated app ids to compare.
+      responses:
+        "200":
+          description: Side-by-side comparison payload.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  apps:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/App"
+                  matrix:
+                    type: object
+                    additionalProperties: true
+                    description: Severity-coded grid keyed by category.
+
+  /api/related-apps:
+    get:
+      tags: [Compare]
+      summary: Related-app suggestions
+      parameters:
+        - in: query
+          name: appId
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Suggestions based on label overlap and category proximity.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  related:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/App"
+
+  /api/stats/matrix:
+    get:
+      tags: [Stats]
+      summary: Privacy matrix stats
+      description: Powers the dashboard severity/category heatmap.
+      responses:
+        "200":
+          description: Matrix data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+
+  /api/stats/radar:
+    get:
+      tags: [Stats]
+      summary: Radar chart stats
+      responses:
+        "200":
+          description: Radar overlay data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+
+  /api/stats/timeline:
+    get:
+      tags: [Stats]
+      summary: Timeline stats
+      responses:
+        "200":
+          description: Timeline buckets and counts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+
+  /api/annotations:
+    get:
+      tags: [Annotations]
+      summary: List annotations
+      parameters:
+        - in: query
+          name: appId
+          schema:
+            type: integer
+            format: int64
+          description: Filter to one app.
+        - in: query
+          name: visibility
+          schema:
+            type: string
+            enum: [export, private, all]
+            default: all
+      responses:
+        "200":
+          description: Annotation list.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  annotations:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Annotation"
+    post:
+      tags: [Annotations]
+      summary: Create an annotation
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appId, body, tag, visibility]
+              properties:
+                appId:
+                  type: integer
+                  format: int64
+                body:
+                  type: string
+                tag:
+                  type: string
+                  enum: [concern, positive, follow_up, other]
+                visibility:
+                  type: string
+                  enum: [export, private]
+      responses:
+        "200":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Annotation"
+
+  /api/annotations/{id}:
+    patch:
+      tags: [Annotations]
+      summary: Update an annotation
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+                tag:
+                  type: string
+                  enum: [concern, positive, follow_up, other]
+                visibility:
+                  type: string
+                  enum: [export, private]
+      responses:
+        "200":
+          description: Updated.
+    delete:
+      tags: [Annotations]
+      summary: Soft-delete an annotation
+      description: Marks the annotation deleted. A 30-second undo window is enforced client-side; after that it stays soft-deleted.
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Soft-deleted.
+    put:
+      tags: [Annotations]
+      summary: Restore a soft-deleted annotation
+      description: Used by the 30-second undo affordance.
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Restored.
+
+  /api/verdicts:
+    get:
+      tags: [Verdicts]
+      summary: List verdicts
+      parameters:
+        - in: query
+          name: appId
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Verdict list.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verdicts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Verdict"
+    post:
+      tags: [Verdicts]
+      summary: Set or update a verdict for an app
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appId, verdict]
+              properties:
+                appId:
+                  type: string
+                  example: "324684580"
+                verdict:
+                  type: string
+                  enum: [safe, replace, uninstall]
+                rationale:
+                  type: string
+                  nullable: true
+      responses:
+        "201":
+          description: Verdict written.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verdict:
+                    $ref: "#/components/schemas/Verdict"
+        "400":
+          description: "Missing `appId`, or `verdict` outside the allowed set."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags: [Verdicts]
+      summary: Clear a verdict for an app
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: query
+          name: appId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cleared.
+
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      summary: Poll the bell feed
+      description: |
+        Returns up to 30 notifications, newest first, and the unread count.
+        Takes no query parameters.
+
+        The 30 newest rows are read before the per-type filters described
+        under `Notification.change_summary` run, so fewer can come back.
+        Label and policy change notifications written during quiet hours
+        stay out of the list and the count until the window ends. The seven
+        Settings types kept in `notification_prefs` (`profileMismatch`,
+        `versionUpdates`, `importCompleted`, `manualAppsPrompt`, `aiTimeout`,
+        `jobResumed`, `parserFallthrough`) aren't applied here: the bell
+        hides those rows itself.
+      responses:
+        "200":
+          description: Notifications newest first, with the unread count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications, unreadCount]
+                properties:
+                  notifications:
+                    type: array
+                    maxItems: 30
+                    items:
+                      $ref: "#/components/schemas/Notification"
+                  unreadCount:
+                    type: integer
+                    description: |
+                      Unread notifications in the whole table, not only the
+                      rows returned, after quiet hours and the per-type
+                      filters.
+                    example: 3
+    post:
+      tags: [Notifications]
+      summary: Mark notifications read or unread
+      description: |
+        `mark_read` marks every notification read, including rows that quiet
+        hours or the per-type filters are hiding. `mark_unread` marks the
+        listed notifications unread again. The bell sends it to undo opening
+        the feed.
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [mark_read, mark_unread]
+                  example: mark_unread
+                ids:
+                  type: array
+                  items:
+                    type: string
+                  description: |
+                    Notification ids. Required with `mark_unread`, ignored with
+                    `mark_read`. Anything that isn't a non-empty string is
+                    skipped, and only the first 200 of the rest are used.
+                  example: [5b0c2f8e-3a47-4d1e-9f3c-2b8e6a1d7c90]
+      responses:
+        "200":
+          description: |
+            `{ "success": true }`, plus `flipped` for `mark_unread`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  flipped:
+                    type: integer
+                    description: |
+                      `mark_unread` only. How many notifications the ids
+                      matched, counting any that were already unread. 0 when
+                      `ids` has no usable entries.
+                    example: 1
+        "400":
+          description: |
+            The body is empty or isn't JSON, `action` is missing or unknown,
+            or `mark_unread` came without an `ids` array.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The body is larger than 32 KiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/notification-prefs:
+    get:
+      tags: [Notifications]
+      summary: Read notification preferences
+      responses:
+        "200":
+          description: Resolved per-type switches, with the Settings view's defaults.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPrefs"
+    put:
+      tags: [Notifications]
+      summary: Update notification preferences
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              properties:
+                prefs:
+                  type: object
+                  nullable: true
+                  additionalProperties:
+                    type: boolean
+                  description: |
+                    `null` clears the overrides on all four
+                    `flag.notifications.types.*` flags and empties
+                    `notification_prefs`. An object sets each flag's override
+                    from its snake_case key (`true` for on, `false` for off),
+                    or, if that key is missing, from its camelCase name:
+                    `labelChanges` for `label_changes`, `policyUpdates` for
+                    `policy_updates`. When both spellings are sent, the
+                    snake_case one wins. A flag with neither key has its
+                    override cleared, so it falls back to its default.
+                    `accessibility_changes` and `new_privacy_types` have no
+                    camelCase name, so a Settings save, which sends only the
+                    nine camelCase keys, clears their overrides. The
+                    camelCase keys with boolean values are also saved to
+                    `notification_prefs`, and anything else is dropped.
+                  example:
+                    labelChanges: true
+                    profileMismatch: true
+                    policyUpdates: true
+                    versionUpdates: true
+                    importCompleted: true
+                    manualAppsPrompt: true
+                    aiTimeout: true
+                    jobResumed: true
+                    parserFallthrough: true
+      responses:
+        "200":
+          description: The resolved preferences after the write.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPrefs"
+        "400":
+          description: "The body isn't valid JSON, isn't an object, or has no `prefs` key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/activity:
+    get:
+      tags: [Activity]
+      summary: Read activity-log rows
+      parameters:
+        - in: query
+          name: since
+          schema:
+            type: integer
+            format: int64
+          description: Unix ms — return only rows newer than this.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 100
+            maximum: 1000
+      responses:
+        "200":
+          description: Activity rows newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ActivityRow"
+
+  /api/policy/status/{appId}:
+    get:
+      tags: [Privacy policy]
+      summary: Poll one app's policy summary status
+      parameters:
+        - in: path
+          name: appId
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Current state of the policy summarisation pipeline for this app.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [idle, fetching, summarising, error, done]
+                  lastUpdatedAt:
+                    type: integer
+                    format: int64
+                    nullable: true
+                  policyHash:
+                    type: string
+                    nullable: true
+
+  /api/policy/version/{id}:
+    get:
+      tags: [Privacy policy]
+      summary: Read a stored policy version
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Policy version row.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /api/policy/version/{id}/diff:
+    get:
+      tags: [Privacy policy]
+      summary: Diff a policy version against its predecessor
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Per-section diff.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /api/ai/test:
+    post:
+      tags: [AI]
+      summary: Test an AI provider configuration
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider:
+                  type: string
+                  enum: [openai, anthropic, custom]
+                baseUrl:
+                  type: string
+                  format: uri
+                apiKey:
+                  type: string
+                model:
+                  type: string
+      responses:
+        "200":
+          description: Test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  detail:
+                    type: string
+                    nullable: true
+
+  /api/ai/models:
+    post:
+      tags: [AI]
+      summary: Fetch available models from a provider
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider:
+                  type: string
+                  enum: [openai, anthropic, custom]
+                baseUrl:
+                  type: string
+                  format: uri
+                apiKey:
+                  type: string
+      responses:
+        "200":
+          description: Available models.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  models:
+                    type: array
+                    items:
+                      type: string
+
+  /api/ai/debug-log:
+    get:
+      tags: [AI]
+      summary: Read AI debug log entries
+      description: |
+        This read requires the admin token whenever `AUDITOR_ADMIN_TOKEN` is
+        set OR the instance is network-exposed. `/api/ai/debug-log` is one of
+        the proxy's gated read prefixes, and this handler additionally checks
+        `adminTokenConfigured() || isNetworkExposed()` — so a loopback-only
+        install with a token configured still gets a 401.
+      security:
+        - {}
+        - adminToken: []
+        - adminTokenCookie: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 100
+      responses:
+        "200":
+          description: Debug log rows newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+    delete:
+      tags: [AI]
+      summary: Clear the AI debug log
+      security:
+        - sameOrigin: []
+          adminToken: []
+      responses:
+        "200":
+          description: Cleared.
+
+  /api/focus:
+    get:
+      tags: [Focus & flags]
+      summary: Read focus state (audience + goals)
+      responses:
+        "200":
+          description: Current focus.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Focus"
+    post:
+      tags: [Focus & flags]
+      summary: Write focus state
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Focus"
+      responses:
+        "200":
+          description: Updated.
+
+  /api/feature-flags:
+    get:
+      tags: [Focus & flags]
+      summary: Resolved feature flags
+      description: |
+        Returns the resolved value of every flag the current build knows about.
+        Resolution order is: hard default → audience → goals → accessibility →
+        runtime checks (Tauri, dependencies) → user override.
+      responses:
+        "200":
+          description: Resolved flag map.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagsSnapshot"
+
+  /api/feature-flags/overrides:
+    post:
+      tags: [Focus & flags]
+      summary: Bulk set feature-flag overrides
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties:
+                type: string
+                enum: [on, off, collapsed]
+              example:
+                "flag.detail.timeline.wayback_rows": "off"
+                "flag.appgrid.filter.risk_buttons": "collapsed"
+      responses:
+        "200":
+          description: Overrides written.
+    delete:
+      tags: [Focus & flags]
+      summary: Clear every override
+      security:
+        - sameOrigin: []
+      responses:
+        "200":
+          description: All overrides cleared.
+
+  /api/feature-flags/overrides/{key}:
+    delete:
+      tags: [Focus & flags]
+      summary: Clear one feature-flag override
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
+          description: The flag key, URL-encoded (e.g. `flag.detail.timeline.wayback_rows`).
+      responses:
+        "200":
+          description: Cleared.
+
+  /api/privacy-profile:
+    get:
+      tags: [Profile & preferences]
+      summary: Read privacy profile
+      responses:
+        "200":
+          description: Privacy profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyProfile"
+    put:
+      tags: [Profile & preferences]
+      summary: Write privacy profile
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivacyProfile"
+      responses:
+        "200":
+          description: Updated.
+
+  /api/accessibility-profile:
+    get:
+      tags: [Profile & preferences]
+      responses:
+        "200":
+          description: Accessibility profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessibilityProfile"
+    put:
+      tags: [Profile & preferences]
+      summary: Write accessibility profile
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessibilityProfile"
+      responses:
+        "200":
+          description: Updated.
+
+  /api/preferences:
+    get:
+      tags: [Profile & preferences]
+      responses:
+        "200":
+          description: General preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+    put:
+      tags: [Profile & preferences]
+      summary: Write general preferences
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preferences"
+      responses:
+        "200":
+          description: Updated.
+
+  /api/locale:
+    get:
+      tags: [Profile & preferences]
+      summary: Read locale preference
+      responses:
+        "200":
+          description: Locale.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  locale:
+                    type: string
+                    example: en
+    post:
+      tags: [Profile & preferences]
+      summary: Write locale preference
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locale]
+              properties:
+                locale:
+                  type: string
+                  example: zh
+      responses:
+        "200":
+          description: Updated.
+
+  /api/settings:
+    get:
+      tags: [Settings]
+      summary: Read application settings
+      responses:
+        "200":
+          description: Setting key/value pairs.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      tags: [Settings]
+      summary: Write application settings
+      security:
+        - sameOrigin: []
+          adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Updated.
+
+  /api/settings/desktop:
+    get:
+      tags: [Settings]
+      summary: Read desktop-only settings
+      responses:
+        "200":
+          description: Desktop settings (auto-update preferences, sidecar timeouts, etc.).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      tags: [Settings]
+      summary: Write desktop-only settings
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Updated.
+
+  /api/export:
+    get:
+      tags: [Import / export]
+      summary: Export apps + labels as CSV or JSON
+      description: |
+        On a network-exposed instance this read requires the admin token —
+        `/api/export` is one of the gated read prefixes.
+      security:
+        - {}
+        - adminToken: []
+        - adminTokenCookie: []
+      parameters:
+        - in: query
+          name: format
+          required: true
+          schema:
+            type: string
+            enum: [csv, json]
+      responses:
+        "200":
+          description: Flat dump of every tracked app, label, snapshot, notification.
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /api/export/audit-bundle:
+    post:
+      tags: [Import / export]
+      summary: Export an audit bundle
+      description: |
+        Curated subset suitable for sharing. Notes flagged `private` are excluded
+        by SQL filter at build time. See [Security & trust → Audit-bundle export
+        threat model](/security#audit-bundle-export-threat-model).
+
+        Gated: allowed when the `flag.settings.admin.export.audit_bundle` feature
+        flag resolves to `on`, or when `flag.focus.workflow` is `other_handoff`.
+        Otherwise 403. On a network-exposed instance the admin token is required
+        too — `/api/export` is a gated read prefix, and this is a mutation.
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: false
+        description: |
+          Optional. The bundle always covers every tracked app — there is no
+          per-app selection on this route.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recommenderName:
+                  type: string
+                  nullable: true
+                  description: |
+                    Free-text name attached to your annotations on the
+                    recipient's view. Falls back to "your friend".
+                includeRecommenderProfile:
+                  type: boolean
+                  default: true
+                  description: Include the privacy profile you assessed against.
+                migrationFlow:
+                  type: boolean
+                  default: false
+                  description: |
+                    Mark the bundle as a same-user migration, so the receiving
+                    install skips the provenance banner.
+      responses:
+        "200":
+          description: Bundle ready for download.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditBundle"
+        "403":
+          description: |
+            Export not enabled for this focus — neither the feature flag nor an
+            `other_handoff` workflow allows it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: More than 5 exports in a minute.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/import/audit-bundle:
+    post:
+      tags: [Import / export]
+      summary: Import a shared audit bundle
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditBundle"
+      responses:
+        "200":
+          description: Bundle imported.
+        "409":
+          description: Bundle version is newer than this install supports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/imports:
+    get:
+      tags: [Import / export]
+      summary: List import-history batches
+      responses:
+        "200":
+          description: Batches.
+    post:
+      tags: [Import / export]
+      summary: Create an import-history batch
+      security:
+        - sameOrigin: []
+      responses:
+        "200":
+          description: Created.
+    delete:
+      tags: [Import / export]
+      summary: Delete an import-history batch
+      security:
+        - sameOrigin: []
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted.
+
+  /api/backup/snapshots:
+    get:
+      tags: [Backup]
+      summary: List server-local rolling snapshots
+      responses:
+        "200":
+          description: Snapshot files in `data/backups/` under the data directory.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  snapshots:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        filename:
+                          type: string
+                        createdAt:
+                          type: integer
+                          format: int64
+                        size:
+                          type: integer
+    put:
+      tags: [Backup]
+      summary: Update snapshot schedule + retention
+      security:
+        - sameOrigin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupSnapshotsConfig"
+      responses:
+        "200":
+          description: Config updated.
+    post:
+      tags: [Backup]
+      summary: Create a server-local snapshot now
+      security:
+        - sameOrigin: []
+      responses:
+        "200":
+          description: Snapshot taken.
+
+  /api/backup/snapshots/{filename}:
+    get:
+      tags: [Backup]
+      summary: Download one server-local snapshot file
+      parameters:
+        - in: path
+          name: filename
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: JSON bundle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupBundle"
+        "404":
+          description: Snapshot not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/deployment/diagnostics:
+    get:
+      tags: [Deployment]
+      summary: Safe deployment diagnostics
+      description: |
+        Self-host-friendly summary suitable for the Settings page or a support
+        bundle. Never includes annotations, AI keys, or app names.
+
+        On a network-exposed instance this read requires the admin token —
+        `/api/deployment/` is one of the gated read prefixes.
+      security:
+        - {}
+        - adminToken: []
+        - adminTokenCookie: []
+      responses:
+        "200":
+          description: Diagnostics payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeploymentDiagnostics"
+
+  /api/deployment/support-bundle:
+    get:
+      tags: [Deployment]
+      summary: Copy/paste-safe support bundle
+      description: |
+        Same shape as `/api/deployment/diagnostics` but framed as a single
+        copy/paste blob suitable for pasting into a GitHub issue.
+
+        On a network-exposed instance this read requires the admin token —
+        `/api/deployment/` is one of the gated read prefixes.
+      security:
+        - {}
+        - adminToken: []
+        - adminTokenCookie: []
+      responses:
+        "200":
+          description: Plain-text bundle.
+          content:
+            text/plain:
+              schema:
+                type: string

@@ -6,7 +6,7 @@ A `certified-screen-pending` row is an exact trigger over admissible bytes, not 
 
 ### Settlement at closeout
 
-Every `certified-screen-pending` candidate is settled in [`settlement.tsv`](settlement.tsv), one row per document (`sha256`, `document`, the `keys` it is pending for, `outcome`, `detail`); `screen.tsv` keeps the screen's own status, a function of licence and trigger alone. `outcome` is `byte-matched`, `differing`, `both-refuse` or `unsettled`, read from [`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv): `crozier compare` over the finished tree against the document's tree in the certified-tree store, in both enum modes. Of the 3,467 pending documents, 249 had a stored pair tree: 196 byte-match and 53 differ, their causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). 14 are refused by Fern at the pair and by crozier for the matching reason, which is parity, not a gap (manager ruling a10); each row's `detail` names both refusals. The other 3,204 stay `unsettled`: untested documents, not known mismatches, whose certified generation the user left to the next version upgrade (manager rulings a17, a132); [`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-ruled` row per key they leave unsettled. A byte-matched row's `detail` records its registration decision (manager ruling a18): registered as a corpus row where its key had no registered byte-matching witness, else `byte-matched, unregistered: key already witnessed by corpus row N`.
+Every `certified-screen-pending` candidate is settled in [`settlement.tsv`](settlement.tsv), one row per document (`sha256`, `document`, the `keys` it is pending for, `outcome`, `detail`); `screen.tsv` keeps the screen's own status, a function of licence and trigger alone. `outcome` is `byte-matched`, `differing`, `both-refuse` or `unsettled`, read from [`comparisons.tsv`](../../byte-match-ledger-measurements/comparisons.tsv): `crozier compare` over the finished tree against the document's tree in the certified-tree store, in both enum modes. Of the 3,467 pending documents, 258 had a stored pair tree: 206 byte-match and 52 differ, their causes in [`causes.tsv`](../../byte-match-ledger-measurements/causes.tsv). 14 are refused by Fern at the pair and by crozier for the matching reason, which is parity, not a gap (manager ruling a10); each row's `detail` names both refusals. The other 3,195 stay `unsettled`: untested documents, not known mismatches, whose certified generation the user left to the next version upgrade (manager rulings a17, a132); [`docs/byte-match-ledger.tsv`](../../byte-match-ledger.tsv) carries one `residual-ruled` row per key they leave unsettled. A byte-matched row's `detail` records its registration decision (manager ruling a18): registered as a corpus row where its key had no registered byte-matching witness, else `byte-matched, unregistered: key already witnessed by corpus row N`.
 
 ## Populations
 
@@ -62,13 +62,13 @@ A key reads `exhausted` where every candidate row is settled, or is `unfetchable
 | `combo-anyof-beside-properties` | `witness` | corpus row 7310 `comfy-org-kling-lip-sync` declares the whole combination and byte-matches the pair in both enum modes; every candidate is settled (3155 rows), and 3 are permanently unfetchable |
 | `combo-array-defs-pointer` | `exhausted` | every candidate is settled (119 rows; 0 pending documents both refuse), and 1 are permanently unfetchable |
 | `combo-array-unresolved-nested-pointer` | `search-incomplete` | 4 certified-screen-pending documents are unsettled |
-| `combo-body-property-named-as-path-param` | `search-incomplete` | 3136 certified-screen-pending documents are unsettled |
+| `combo-body-property-named-as-path-param` | `search-incomplete` | 3120 certified-screen-pending documents are unsettled |
 | `combo-header-array-accepted-placements` | `search-incomplete` | 36 certified-screen-pending documents are unsettled |
 | `combo-header-string-default` | `search-incomplete` | 104 certified-screen-pending documents are unsettled |
 | `combo-map-beside-oneof` | `search-incomplete` | 8 certified-screen-pending documents are unsettled |
 | `combo-map-unresolved-nested-pointer` | `exhausted` | every candidate is settled (26 rows; 0 pending documents both refuse), and 1 are permanently unfetchable |
 | `combo-nullable-allof-parent-own-property` | `witness` | corpus row 7311 `roblox-toolbox-service` declares the whole combination and byte-matches the pair in both enum modes; every candidate is settled (94 rows), and 0 are permanently unfetchable |
-| `combo-property-anyof-composed-sibling` | `search-incomplete` | 152 certified-screen-pending documents are unsettled |
+| `combo-property-anyof-composed-sibling` | `search-incomplete` | 146 certified-screen-pending documents are unsettled |
 | `combo-property-defs-pointer` | `exhausted` | every candidate is settled (118 rows; 0 pending documents both refuse), and 1 are permanently unfetchable |
 | `combo-property-unresolved-nested-pointer` | `search-incomplete` | 1 certified-screen-pending documents are unsettled |
 | `combo-query-param-inline-object` | `search-incomplete` | 53 certified-screen-pending documents are unsettled |
@@ -79,7 +79,7 @@ A key reads `exhausted` where every candidate row is settled, or is `unfetchable
 | `combo-success-oneof-nullable` | `search-incomplete` | 87 certified-screen-pending documents are unsettled |
 | `combo-tag-only-operation-id` | `search-incomplete` | 1 certified-screen-pending documents differ from the pair (manager ruling a9) |
 | `combo-unrequired-tag-anyof-reference` | `search-incomplete` | 148 certified-screen-pending documents are unsettled |
-| `combo-unrequired-tag-oneof-reference` | `search-incomplete` | 465 certified-screen-pending documents are unsettled |
+| `combo-unrequired-tag-oneof-reference` | `search-incomplete` | 459 certified-screen-pending documents are unsettled |
 
 ## Unreachable candidates and the shape search
 

@@ -207,6 +207,11 @@ inventory=(
   async_uds_api_matches_fern_output
   dwolla_funding_sources_matches_fern_output
   valetudo_httpclient_matches_fern_output
+  docs_privacytracker_matches_fern_output
+  dappsteros_app_management_matches_fern_output
+  intellifi_brain_matches_fern_output
+  mysftpgo_matches_fern_output
+  ecn_viewer_matches_fern_output
   hookdeck_outpost_previous_matches_fern_output
   sundsvall_contactsettings_matches_fern_output
   aptos_dev_api_matches_fern_output
