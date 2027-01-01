@@ -1,0 +1,40 @@
+openapi: 3.0.3
+info:
+  title: Freight desk
+  version: 1.0.0
+servers:
+  - url: https://freight.example.com
+paths:
+  /parcels:
+    post:
+      operationId: fileParcel
+      security:
+        - {}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Parcel"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+components:
+  securitySchemes:
+    gate:
+      type: http
+      scheme: bearer
+  schemas:
+    Parcel:
+      type: object
+      properties:
+        weight:
+          type: string
+    Receipt:
+      type: object
+      properties:
+        stamp:
+          type: string

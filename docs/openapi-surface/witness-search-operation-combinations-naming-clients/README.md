@@ -208,9 +208,9 @@ document tried. Under a document that already requires a credential, an
 operation's non-empty override leaves the credential required in both: the
 certified pair reads an operation as authenticated whenever its effective list
 is non-empty, anonymous `{}` entries included (the fourth repair). The override's
-scheme names do not reach the client either: the one crozier branch that reads
-them, the echoed-body content-type drop in `body_response_same_ref`, is preceded
-by the surviving-schema drop, which already decides an echoed body's header.
+scheme names do not reach the client either: no crozier branch reads them on an
+operation. The echoed-body content-type drop that once did was always preceded by
+the surviving-schema drop, and is gone.
 
 It is a row of [the shared table](../output-insensitive.tsv) at context `-`,
 whose complete before/after maps are the
