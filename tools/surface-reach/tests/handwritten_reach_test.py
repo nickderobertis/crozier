@@ -762,9 +762,6 @@ class GoldenReachInteractionTest(unittest.TestCase):
                         self.assertEqual(0, executed, f"{name} declares one feature, yet reached the branch")
 
 
-ECHO_FLAG = r"src/emit.rs::append_request_call_args[=^ {28}&& ep\.body_response_same_ref$]"
-
-
 # A co-occurrence row whose two features meet in one condition, but whose
 # qualifying outcome no counter region's execution implies, is held to an
 # outcome proof instead: `combination-cooccurrence.tsv`'s `why_no_branch` for
@@ -1037,7 +1034,8 @@ MIXED_MEDIA_ARM = (
 
 # The echo guard's last operand, which the anonymous and OAuth2 echo rows audit as
 # their shared condition rather than declare as an interaction site.
-ECHO_ARM = r"src/emit.rs::append_request_call_args[=^ {28}&& !ep\.body_schema_titled\)$]"
+ECHO_ANONYMOUS = r"src/ir.rs::body_response_same_ref[=\(false, false\) => true,]"
+ECHO_OAUTH = r"src/ir.rs::body_response_same_ref[=\(true, _\) => true,]"
 ECHO_GUARD = r"src/ir.rs::body_response_same_ref[=\(false, true\) => false,]"
 BASIC_REQUIRED = r"src/emit.rs::auth_wrapper_parts[=^ {16}format!\(.*httpx\.BasicAuth\(self\._get_]"
 OBJECT_QUERY = r"src/ir.rs::requires_object_query[=!schema\.properties\.is_empty\(\)]"
@@ -1217,19 +1215,22 @@ BAY_MULTIPART = (
 
 
 OUTCOMES = (
-    # Required non-OAuth security holds the echo flag false: the guard reads it, the
-    # echo operand after it never runs, and the header the anonymous echo drops stays.
+    # Required non-OAuth security holds the echo flag false. The body is its JSON
+    # `$ref` whatever media type the document lists first, so the header is dropped
+    # with the flag either way: the certified pair sends none for this bearer document
+    # (`body-shape-read-from-non-json-media`).
     Outcome(
         "combo-echo-body-effective-non-oauth-required",
         Run(
             operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n"),
-            ran=(ECHO_FLAG,),
-            skipped=(ECHO_ARM,),
-            holds=((RAW, '"content-type": "application/json"'),),
+            ran=(ECHO_GUARD,),
+            skipped=(ECHO_ANONYMOUS, ECHO_OAUTH),
+            lacks=((RAW, '"content-type"'),),
         ),
         Run(
             operation_document(ECHO_PATHS, "  schemas:\n" + KENNEL),
-            ran=(ECHO_FLAG, ECHO_ARM),
+            ran=(ECHO_ANONYMOUS,),
+            skipped=(ECHO_GUARD, ECHO_OAUTH),
             lacks=((RAW, '"content-type"'),),
         ),
     ),
@@ -1628,37 +1629,37 @@ OUTCOMES = (
         ),
     ),
     # An anonymous alternative beside a bearer requirement skips the required-security
-    # return, so the echo flag holds and the content-type header is dropped.
+    # return, so the echo flag holds; the header is dropped with the flag or without it.
     Outcome(
         "combo-echo-body-effective-anonymous",
         Run(
             operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n  - {}\n"),
-            ran=(ECHO_FLAG, ECHO_ARM),
+            ran=(ECHO_ANONYMOUS,),
             skipped=(ECHO_GUARD,),
             lacks=((RAW, '"content-type"'),),
         ),
         Run(
             operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n"),
-            ran=(ECHO_FLAG, ECHO_GUARD),
-            skipped=(ECHO_ARM,),
-            holds=((RAW, '"content-type": "application/json"'),),
+            ran=(ECHO_GUARD,),
+            skipped=(ECHO_ANONYMOUS,),
+            lacks=((RAW, '"content-type"'),),
         ),
     ),
     # Required OAuth2 security skips the required-security return a bearer one takes,
-    # so the echo flag holds and the content-type header is dropped.
+    # so the echo flag holds; the header is dropped with the flag or without it.
     Outcome(
         "combo-echo-body-effective-oauth2",
         Run(
             operation_document(ECHO_PATHS, OAUTH + "  schemas:\n" + KENNEL, "security:\n  - kennelOAuth: []\n"),
-            ran=(ECHO_FLAG, ECHO_ARM),
+            ran=(ECHO_OAUTH,),
             skipped=(ECHO_GUARD,),
             lacks=((RAW, '"content-type"'),),
         ),
         Run(
             operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n"),
-            ran=(ECHO_FLAG, ECHO_GUARD),
-            skipped=(ECHO_ARM,),
-            holds=((RAW, '"content-type": "application/json"'),),
+            ran=(ECHO_GUARD,),
+            skipped=(ECHO_OAUTH,),
+            lacks=((RAW, '"content-type"'),),
         ),
     ),
     # A required query object with properties is built as its class in the worked call,
