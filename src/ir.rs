@@ -1499,6 +1499,12 @@ fn referenced_type_names(
         if let Some(r) = &ep.response {
             collect_named(r, &mut set);
         }
+        // What a stream yields is a use like a response: a body its stream answers
+        // with stays a model. Driven by
+        // `spec_pool_request_details::a_streamed_echo_keeps_its_model`.
+        if let Some(chunk) = &ep.stream_chunk {
+            collect_named(chunk, &mut set);
+        }
         ep.path_params
             .iter()
             .for_each(|p| collect_named(&p.type_ref, &mut set));
@@ -2059,9 +2065,6 @@ pub struct Endpoint {
     /// `{"key": "value"}` placeholder.
     pub field_demanded_objects: Vec<(String, serde_json::Value)>,
     /// Whether the JSON request body and success response point at the same schema.
-    pub body_response_same_ref: bool,
-    /// Whether request and success response reference the same schema regardless
-    /// of operation authentication.
     pub body_schema_is_success_response: bool,
     /// The success response body type, or `None` when the endpoint returns no
     /// content.
@@ -6542,7 +6545,6 @@ fn build_endpoint(
         body_demands,
         body_rejection,
         field_demanded_objects,
-        body_response_same_ref: body_response_same_ref(doc, op),
         body_schema_is_success_response: request_and_response_refs_match(op),
         response,
         // A success schema whose component pointer names nothing whole is the
@@ -8816,34 +8818,6 @@ fn stream_chunk_view(op: &Operation) -> Operation {
         response.content = IndexMap::from([("application/json".to_string(), media)]);
     }
     view
-}
-
-fn body_response_same_ref(doc: &OpenApi, op: &Operation) -> bool {
-    let effective_security = op.security.as_ref().or(doc.security.as_ref());
-    // Fern's OAuth2 importer treats an echo schema as a shared model even on an
-    // authenticated operation; HTTP bearer/API-key importers retain their older
-    // content-type behavior. Check the schemes the operation actually names so an
-    // unrelated OAuth2 declaration cannot change a bearer-authenticated endpoint.
-    let oauth2 = effective_security.is_some_and(|requirements| {
-        requirements.iter().any(|requirement| {
-            requirement.keys().any(|name| {
-                doc.components
-                    .security_schemes
-                    .get(name)
-                    .is_some_and(|scheme| scheme.ty == crate::openapi::SecuritySchemeType::OAuth2)
-            })
-        })
-    });
-    let required = effective_security
-        .is_some_and(|reqs| !reqs.is_empty() && reqs.iter().all(|r| !r.is_empty()));
-    if !request_and_response_refs_match(op) {
-        return false;
-    }
-    match (oauth2, required) {
-        (true, _) => true,
-        (false, true) => false,
-        (false, false) => true,
-    }
 }
 
 fn request_and_response_refs_match(op: &Operation) -> bool {
@@ -33951,16 +33925,6 @@ mod tests {
             } } } }
         }));
         assert!(request_and_response_refs_match(&matching));
-        let optional_auth_doc: OpenApi = serde_json::from_value(serde_json::json!({
-            "security": [{}, {"unresolvedOauth": ["scope"]}]
-        }))
-        .expect("optional security deserializes");
-        assert!(super::body_response_same_ref(&optional_auth_doc, &matching));
-        let no_auth_doc: OpenApi = serde_json::from_value(serde_json::json!({
-            "security": []
-        }))
-        .expect("empty security deserializes");
-        assert!(super::body_response_same_ref(&no_auth_doc, &matching));
         let mismatched = operation(serde_json::json!({
             "requestBody": { "content": { "application/json": {
                 "schema": { "$ref": reference }

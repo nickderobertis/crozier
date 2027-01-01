@@ -3018,6 +3018,14 @@ Ten of the matching specs are goldens, corpus rows 7625 to 7634.
 for them; it compares clean with the pair's own output in both enum modes (Fern generations
 of that document, 2026-12-31).
 
+**Two differences no downloaded spec shows (2026-12-31).** Following up a header measured for
+request-call-details, the pair was run on
+`crates/crozier-e2e/tests/e2e/spec_pool_echoed_streams.yml` (two Fern generations) and on an earlier
+draft of it (one). A `stream-condition` operation whose body and response are one component sends its
+content type under every security (`stream-condition-echo-content-type`), and the component an
+always-streamed operation takes and yields keeps its model (`streamed-echo-model-dropped`). crozier
+follows both, and the document compares clean in both enum modes.
+
 ## Re-taken with every repair together (2026-12-31)
 
 The six sections above, from the typed request bodies on, each count what the comparisons read
