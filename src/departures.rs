@@ -2884,7 +2884,7 @@ pub struct Rule {
 }
 
 /// Every rule's id, in catalog order — the order the engine tries them in.
-pub const RULE_IDS: [&str; 110] = [
+pub const RULE_IDS: [&str; 111] = [
     "alias-quoted-forward-names",
     "allof-required-body-argument",
     "anyof-path-param-schema-example",
@@ -2904,6 +2904,7 @@ pub const RULE_IDS: [&str; 110] = [
     "content-parameter-json-example",
     "cyclic-alias-forward-ref",
     "dangling-mapping-variant-fields",
+    "date-array-query-serialization",
     "date-header-constructor-example",
     "declared-example-over-placeholder",
     "declared-examples-array-parameter-value",
@@ -3282,6 +3283,11 @@ pub fn rule(id: &str) -> Option<Rule> {
         "length-bounded-datetime-query-offset" => Rule {
             region: Some(wire_serialization::length_bounded_datetime_query_wrapped),
             line: Some(wire_serialization::length_bounded_datetime_query_offset),
+            ..none
+        },
+        "date-array-query-serialization" => Rule {
+            region: Some(wire_serialization::date_array_query_serialization_region),
+            line: Some(wire_serialization::date_array_query_serialization),
             ..none
         },
         "boolean-header-wire-text" => Rule {

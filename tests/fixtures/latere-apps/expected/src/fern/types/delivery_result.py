@@ -1,0 +1,25 @@
+
+
+import typing
+
+import pydantic
+from ..core.pydantic_utilities import IS_PYDANTIC_V2, UniversalBaseModel
+from .delivery_result_result import DeliveryResultResult
+
+
+class DeliveryResult(UniversalBaseModel):
+    deploys: typing.Optional[typing.List[str]] = pydantic.Field(default=None)
+    """
+    The ids of the deploys the delivery created. Absent when it created none.
+    """
+
+    result: DeliveryResultResult
+
+    if IS_PYDANTIC_V2:
+        model_config: typing.ClassVar[pydantic.ConfigDict] = pydantic.ConfigDict(extra="allow", frozen=True)
+    else:
+
+        class Config:
+            frozen = True
+            smart_union = True
+            extra = pydantic.Extra.allow

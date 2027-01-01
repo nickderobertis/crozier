@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .config_providers_response_providers_item_models_value_capabilities_interleaved_field import (
+    ConfigProvidersResponseProvidersItemModelsValueCapabilitiesInterleavedField,
+)
+
+ConfigProvidersResponseProvidersItemModelsValueCapabilitiesInterleaved = typing.Union[
+    bool, ConfigProvidersResponseProvidersItemModelsValueCapabilitiesInterleavedField
+]

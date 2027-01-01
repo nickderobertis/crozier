@@ -2701,17 +2701,14 @@ ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 20 | 10 |
-| `differs` | 30 | 15 |
-| `crozier-refuses` | 2 | 1 |
+| `match` | 26 | 13 |
+| `differs` | 26 | 13 |
 
 - **`differs`**: no remaining difference comes from one of the 23 causes. `detail` names the
   causes that do remain and the task of the same plan that owns each.
-- **`crozier-refuses`**: `e5477342e0d2`, for the reason and the owner
-  [`crozier-refusal-causes.tsv`](crozier-refusal-causes.tsv) names. Compared through a copy whose form
-  properties are renamed, 2 files differ, neither from these causes. Its `pair_tree` reads
-  `spec-pool archive (fern-trees-2026-12-28)`, because the message comes from ruff, which
-  `just recorded-comparisons` does not compare.
+- **`e5477342e0d2`** was refused when these causes closed, because two arguments of one method took one
+  name (`form-field-query-name-collision`). [That cause is closed](#call-details-of-the-downloaded-specs-2026-12-30),
+  so crozier generates from it and its rows are ordinary comparisons.
 - **`5180900048ee`** was listed for `required-nullable-enum-example-none` by the search that grouped the
   differences, but it has no required nullable property and its stored trees pass no `None`. It has no
   row for that cause.
@@ -2857,8 +2854,8 @@ that is. Each was compared with its stored tree; no Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 23 | 11 in both modes, and `d4c7707cabc0` in `python-enums` |
-| `differs` | 18 | 9 in both modes |
+| `match` | 29 | 14 in both modes, and `d4c7707cabc0` in `python-enums` |
+| `differs` | 12 | 6 in both modes |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and
 the task that owns it. Five of the matching specs are goldens, corpus rows 7465 to 7469. A
@@ -2879,8 +2876,8 @@ each. No Fern ran for them.
 
 | outcome | rows | specs |
 |---|---:|---:|
-| `match` | 18 | 9 |
-| `differs` | 22 | 11 |
+| `match` | 20 | 10 |
+| `differs` | 20 | 10 |
 
 No remaining difference comes from one of the 17 causes: `detail` names each cause left and the task
 of the same plan that owns it. Five of the matching specs are goldens, corpus rows 7565 to 7569.
@@ -2902,3 +2899,26 @@ Two neighbours of the causes were settled by goldens already committed:
   `affiliate.tags: {}` is worked `{"key": "value"}`, though `tags` declares two entries.
 - An empty object leaves out an optional model that requires nothing (`mosip-esignet`'s
   `claims.id_token`).
+
+## Call details of the downloaded specs (2026-12-30)
+
+The downloaded-spec screen of 2026-12-28 attributed 29 causes to what surrounds a request
+body: its content type, its form parts, the names its fields share with the path and the
+query, and the values its worked call passes. crozier follows the pair on 28 of them, and
+departs on `query-date-array-one-or-many-scalar-serializer`
+([`date-array-query-serialization`](../departures/evidence/date-array-query-serialization.md)).
+Each row of [`causes.tsv`](causes.tsv) names the function that holds the rule and the test
+or golden that holds it. Two are known Fern bugs, matched for now: `followed-bare-required-member-in-body` and
+`multipart-list-of-binary-component`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 57 comparisons of the 29 specs that show one
+of them: both enum modes, and `python-enums` alone for `d89d1fee8bb1`, whose only stored tree
+that is. Each was compared with its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 26 | 13 in both modes |
+| `differs` | 31 | 15 in both modes, and `d89d1fee8bb1` in `python-enums` |
+
+No remaining difference comes from one of the 29 causes: `detail` names each cause left and
+the task that owns it. Nine of the matching specs are goldens, corpus rows 7485 to 7493.

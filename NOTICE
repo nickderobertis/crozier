@@ -2457,3 +2457,56 @@ Certified literals-overlay witnesses:
     https://raw.githubusercontent.com/Eltako/eltako-openapi-specifications/6613d1d525f8e7234ac7b8f2c29ac9f1f9501f2e/series64ipm/1.3.0/ELKTAO-SERIES-64IPM-OpenAPI.yaml
     MIT (the document's own info.license); corpus row 7569 retains the publisher's immutable document
     (SHA-256 f1375d43d14b20f35a2de24503faea77a7448efae36afda792442266e60f62d5).
+
+  speakeasy-sdks/blah: openapi.json
+    https://raw.githubusercontent.com/speakeasy-sdks/blah/1ccf57c0cf87653dcd222198997e14655a69aef4/openapi.json
+    MIT (repository LICENSE at the pinned revision); corpus row 7485 retains the publisher's immutable document
+    (SHA-256 23addb229c4a5f3ac5c6c1a17917515a59ff7e5d6c0c5ec42843d54b7b3467ae).
+    Redistribution grant retained in licenses/publisher-speakeasy-sdks-blah-9e8a0cfb0f86.txt.
+
+  AG2AI-Admin/FILEBOSS: PROJECT HEAD/sigma-file-manager-2/mem0/docs/openapi.json
+    https://raw.githubusercontent.com/AG2AI-Admin/FILEBOSS/838330d4012c2259353807aa3099af162f7dd3cf/PROJECT%20HEAD/sigma-file-manager-2/mem0/docs/openapi.json
+    Apache 2.0 (the document's own info.license); corpus row 7486 retains the publisher's immutable document
+    (SHA-256 32bb4cea67bebc681630f4eb10932ecdb33b90b2da273ca55fa6f3891fd0dd49).
+    The document's directory LICENSE is retained in licenses/publisher-ag2ai-admin-fileboss-0bbcbe931c35.txt.
+
+  armanas/froglet: docs/openapi.yaml
+    https://raw.githubusercontent.com/armanas/froglet/fb316cfa343bb11b2cadaaf71cc6351ecbfac705/docs/openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7487 retains the publisher's immutable document
+    (SHA-256 c547386ec26b016f0e371d6e60263ac32bc53617a0d6f57b3d138543e590fc6e).
+    Redistribution grant retained in licenses/publisher-armanas-froglet-c71d239df917.txt.
+
+  sinch/devexp-assessment-2025: docs/openapi.yaml
+    https://raw.githubusercontent.com/sinch/devexp-assessment-2025/d12b65910fa61615d76c7efc9ad629e153a03b48/docs/openapi.yaml
+    Apache 2.0 (the document's own info.license); corpus row 7488 retains the publisher's immutable document
+    (SHA-256 600e1038177c463e751657e082927a6cde1b635d012dd02dc6f7689ed75ac9ec).
+
+  ArtisanCloud/PowerX: specs/002-title-unified-capability/contracts/capability-http-openapi.yaml
+    https://raw.githubusercontent.com/ArtisanCloud/PowerX/769cdca1d3a1f97f87e774f373c6cf3792380c46/specs/002-title-unified-capability/contracts/capability-http-openapi.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7489 retains the publisher's immutable document
+    (SHA-256 2f1ca5ca15c451aa3caa1d15230bfe265da1a2577c19b9d5c1970711541851c4).
+    Redistribution grant retained in licenses/publisher-artisancloud-powerx-86afbac8d686.txt.
+
+  crisogray/claudius: packages/sdk/openapi.json
+    https://raw.githubusercontent.com/crisogray/claudius/cd1738c5767e414ff6553484a92478ba16d5f052/packages/sdk/openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7490 retains the publisher's immutable document
+    (SHA-256 9867c34ebe07112f816b8ef1a2e9488e05900878c93cdaf574a3e46d760989cf).
+    Redistribution grant retained in licenses/publisher-crisogray-claudius-68afeb13fd5d.txt.
+
+  latere-ai/sdk-go: openapi/apps.json
+    https://raw.githubusercontent.com/latere-ai/sdk-go/db2c8a181e534af561dbb891f1b14ad705c17c7a/openapi/apps.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7491 retains the publisher's immutable document
+    (SHA-256 97ed95d7344a36771b2433149ec397d9e79213f92af170fd72ee6e2865635dca).
+    Redistribution grant retained in licenses/publisher-latere-ai-sdk-go-7939f3749531.txt.
+
+  mojaloop/connection-manager-api: src/api/swagger.yaml
+    https://raw.githubusercontent.com/mojaloop/connection-manager-api/3498b10df04b8d37b5c2a5abb6e60995ba97355c/src/api/swagger.yaml
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7492 retains the publisher's immutable document
+    (SHA-256 a014252a312fb29883dd486e5b22b74addb7688b55f68de29501c99e9e5ccf24).
+    Redistribution grant retained in licenses/publisher-mojaloop-connection-manager-api-c655d345b00f.txt.
+
+  ballerina-platform/module-ballerinax-paypal.payments: docs/spec/flattened_openapi.json
+    https://raw.githubusercontent.com/ballerina-platform/module-ballerinax-paypal.payments/6c28d06c2889b192d9e7c8ac58255a98ceac97e4/docs/spec/flattened_openapi.json
+    Apache-2.0 (repository LICENSE at the pinned revision); corpus row 7493 retains the publisher's immutable document
+    (SHA-256 45c5f8cacef6283f05bc6b2eb4d984dcec5d3abc7c7743e37713b76b9f49768c).
+    Redistribution grant retained in licenses/publisher-ballerina-platform-module-ballerinax-paypal-payments-c71d239df917.txt.

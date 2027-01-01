@@ -1,0 +1,349 @@
+openapi: 3.1.0
+info: {title: Request details, version: 1.0.0}
+servers: [{url: https://api.example.com}]
+paths:
+  /groups:
+    get:
+      operationId: listGroups
+      summary: One array exampled with its inline item, one alone
+      parameters:
+        - name: group_ids
+          in: query
+          schema:
+            type: array
+            example: [admins, editors]
+            items: {type: string, example: readers}
+        - name: tag_ids
+          in: query
+          schema:
+            type: array
+            example: [red, blue]
+            items: {type: string}
+      responses: {"204": {description: Listed}}
+  /users:
+    post:
+      operationId: createUser
+      summary: An inline union beside a header with a default
+      parameters:
+        - {name: Accept-Language, in: header, schema: {type: string, default: en-GB}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - {type: object, required: [email], properties: {email: {type: string}}}
+                - {type: object, required: [phone], properties: {phone: {type: string}}}
+      responses: {"204": {description: Created}}
+  /labels:
+    post:
+      operationId: createLabel
+      summary: A union component beside a header with a default
+      parameters:
+        - {name: X-Label-Format, in: header, schema: {type: string, default: pdf}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/LabelRequest"}}
+      responses: {"204": {description: Created}}
+  /sensor-data:
+    post:
+      operationId: uploadSensorData
+      summary: Encoded lists of unknown items and of numbers
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [uploads, offsets]
+              properties:
+                uploads: {type: array, items: {type: file}}
+                offsets: {type: array, items: {type: integer}}
+            encoding:
+              uploads: {contentType: application/octet-stream}
+              offsets: {contentType: application/octet-stream}
+      responses: {"204": {description: Uploaded}}
+  /exchanges:
+    put:
+      operationId: putExchange
+      summary: A bare required member ahead of the member it speaks of
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/ExchangePut"}}
+      responses: {"204": {description: Saved}}
+  /rates:
+    post:
+      operationId: calculateRates
+      summary: A titled allOf of one reference beside a oneOf
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/RatesRequest"}}
+      responses: {"204": {description: Calculated}}
+  /points:
+    post:
+      operationId: findPoints
+      summary: A titled oneOf of one reference
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/PointsRequest"}}
+      responses: {"204": {description: Found}}
+  /resources:
+    post:
+      operationId: createResources
+      summary: Lists the component the next operation sends
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array, items: {$ref: "#/components/schemas/ResourceCreate"}}
+      responses: {"204": {description: Created}}
+  /resources/{node}:
+    post:
+      operationId: createResource
+      summary: A path parameter named as a field of a component used elsewhere
+      parameters:
+        - {name: node, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/ResourceCreate"}}
+      responses: {"204": {description: Created}}
+  /promotion:
+    get:
+      operationId: getPromotion
+      summary: A response union of one inline object
+      responses:
+        "200":
+          description: Promoted
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    description: A promotion
+                    properties:
+                      event: {type: string, enum: [changed, removed]}
+  /people:
+    post:
+      operationId: createPerson
+      summary: A field whose component's example has a null member
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/PersonCreate"}}
+      responses: {"204": {description: Created}}
+  /workspaces/{workspace_id}/value:
+    put:
+      operationId: putValue
+      summary: A body Fern works no example for
+      parameters:
+        - {name: workspace_id, in: path, required: true, schema: {type: string, example: 64a687e2}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [value], properties: {value: {}}}
+      responses: {"204": {description: Saved}}
+    get:
+      operationId: getValue
+      summary: The same path parameter without that body
+      parameters:
+        - {name: workspace_id, in: path, required: true, schema: {type: string, example: 64a687e2}}
+      responses: {"204": {description: Read}}
+  /saved-files:
+    post:
+      operationId: saveFiles
+      summary: A list component of a binary component
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files: {$ref: "#/components/schemas/FileCollection"}
+      responses: {"204": {description: Saved}}
+  /outcomes:
+    post:
+      operationId: createOutcome
+      summary: A composed body under a vendor JSON type
+      requestBody:
+        required: true
+        content:
+          application/fhir+json: {schema: {$ref: "#/components/schemas/Outcome"}}
+      responses: {"204": {description: Created}}
+  /logos:
+    post:
+      operationId: uploadLogo
+      summary: A binary property of an urlencoded body
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [logo]
+              properties:
+                logo: {type: string, format: binary}
+      responses: {"204": {description: Uploaded}}
+  /error-page:
+    post:
+      operationId: reportError
+      summary: A form field named as a query parameter
+      parameters:
+        - {name: email, in: query, schema: {type: string}}
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                email: {type: string}
+                comments: {type: string}
+      responses: {"204": {description: Reported}}
+  /subscriptions:
+    post:
+      operationId: subscribeToBox
+      summary: An example listing objects where the item is an array
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array, items: {$ref: "#/components/schemas/LatLon"}}
+            example:
+              - {lat: 42.27, lng: -7.97}
+              - [1.5, 2.5]
+      responses: {"204": {description: Subscribed}}
+  /database:
+    post:
+      operationId: createDatabase
+      summary: A body wrapping one reference inline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: The database to add
+              allOf: [{$ref: "#/components/schemas/Database"}]
+      responses: {"204": {description: Created}}
+    put:
+      operationId: putDatabase
+      summary: The same component by reference
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/Database"}}
+      responses: {"204": {description: Saved}}
+  /certificates:
+    post:
+      operationId: uploadCertificates
+      summary: Files whose media type stands on the array
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: array
+                  contentMediaType: application/octet-stream
+                  items: {type: string, format: binary}
+      responses: {"204": {description: Uploaded}}
+  /subscribers/delete:
+    post:
+      operationId: deleteSubscribers
+      summary: Offers text ahead of its JSON reference
+      requestBody:
+        required: true
+        content:
+          text/plain: {schema: {type: string}}
+          application/json: {schema: {$ref: "#/components/schemas/SubscriberQuery"}}
+      responses: {"204": {description: Deleted}}
+  /subscribers/block:
+    post:
+      operationId: blockSubscribers
+      summary: Offers the same reference alone
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/SubscriberQuery"}}
+      responses: {"204": {description: Blocked}}
+webhooks:
+  theme.changed:
+    post:
+      tags: [themes]
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {state: {type: string, enum: [added, removed]}}}
+      responses: {"200": {description: Received}}
+  theme.untagged:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {note: {type: string}}}
+      responses: {"200": {description: Received}}
+components:
+  schemas:
+    LabelRequest:
+      oneOf:
+        - {$ref: "#/components/schemas/ParcelLabel"}
+        - {$ref: "#/components/schemas/PalletLabel"}
+    ParcelLabel: {type: object, required: [parcel], properties: {parcel: {type: string}}}
+    PalletLabel: {type: object, required: [pallet], properties: {pallet: {type: string}}}
+    ExchangePut:
+      allOf:
+        - required: [approved]
+        - type: object
+          properties:
+            comment: {type: string}
+            approved: {type: boolean}
+    RatesRequest:
+      title: rates_request
+      allOf: [{$ref: "#/components/schemas/RateOptions"}]
+      oneOf:
+        - {$ref: "#/components/schemas/ByShipment"}
+        - {$ref: "#/components/schemas/ByAddress"}
+    RateOptions: {type: object, properties: {currency: {type: string}}}
+    ByShipment: {type: object, required: [shipment_id], properties: {shipment_id: {type: string}}}
+    ByAddress: {type: object, required: [address], properties: {address: {type: string}}}
+    PointsRequest:
+      title: points_request
+      oneOf: [{$ref: "#/components/schemas/PointQuery"}]
+    PointQuery: {type: object, properties: {radius: {type: integer}}}
+    ResourceCreate: {type: object, properties: {node: {type: string}, size: {type: integer}}}
+    PersonCreate:
+      type: object
+      required: [emails]
+      properties:
+        emails: {$ref: "#/components/schemas/Emails"}
+    Emails:
+      type: object
+      properties: {primary: {type: string}, secondary: {type: string}}
+      example: {primary: ada@example.com, secondary: null}
+    FileCollection: {type: array, items: {$ref: "#/components/schemas/FormFile"}}
+    FormFile: {type: string, format: binary}
+    Outcome:
+      allOf:
+        - {$ref: "#/components/schemas/Resource"}
+        - type: object
+          required: [issue]
+          properties: {issue: {type: string}}
+    Resource:
+      type: object
+      required: [resource_type]
+      properties: {resource_type: {type: string}}
+    LatLon:
+      type: array
+      items: {type: number}
+      example: [48.5, 9.25]
+    Database:
+      type: object
+      properties: {title: {type: string}}
+    SubscriberQuery: {type: object, properties: {query: {type: string}}}

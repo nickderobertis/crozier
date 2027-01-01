@@ -1,0 +1,5 @@
+
+
+from .create_capability_contract_request import CreateCapabilityContractRequest
+
+UpdateCapabilityContractRequest = CreateCapabilityContractRequest

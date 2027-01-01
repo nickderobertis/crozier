@@ -231,7 +231,7 @@ when the two differ.
 
 | Kind | Entries | Meaning |
 | --- | --- | --- |
-| `fern-defect` | 90 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
+| `fern-defect` | 91 | Fern's output is wrong under the defect rule; crozier writes the correct output. |
 | `branding` | 1 | crozier names itself where Fern names itself. |
 | `packaging` | 1 | crozier writes the packaged SDK's publishing details from its own settings. |
 | `provenance` | 1 | crozier writes a fixed record of how the SDK was generated. |
@@ -409,6 +409,15 @@ when the two differ.
 - **crozier writes:** The wrapper carries the member's fields beside the tag, as every other wrapper of the union carries its member's, with the imports and the `update_forward_refs` call those fields need. Every other line, the member's own model with its tag enum included, is Fern's.
 - **Why:** The certified SDK cannot exchange the payload its own OpenAPI document declares for that variant: through its real client, a response carrying the variant raises a parsing error on the missing `value`, and the request it sends nests the variant's properties under `value`. crozier's wrapper parses the response and sends it back in the shape the member schema declares.
 - **Evidence:** [`docs/departures/evidence/dangling-mapping-variant-fields.md`](../../docs/departures/evidence/dangling-mapping-variant-fields.md)
+
+### `date-array-query-serialization`
+
+- **Kind:** `fern-defect`
+- **Trigger:** A query parameter that is an array of `format: date` or `format: date-time` strings, sent one entry per item (it does not declare `explode: false`): its `params` entry in `raw_client.py`, and the import of `serialize_datetime` where nothing else in the file uses it.
+- **Fern writes:** The one item's serializer applied to the whole argument: `str(dates) if dates is not None else None`, or `serialize_datetime(datetimes) if datetimes is not None else None`.
+- **crozier writes:** The argument as it is (`"dates": dates`), which the runtime's query encoder writes one entry per item, a single value included.
+- **Why:** The method takes `typing.Union[dt.date, typing.Sequence[dt.date]]`, and the certified SDK cannot send the sequence: through its own client a list of dates reaches the server as the text `[datetime.date(1994, 2, 13), ...]`, and a list of date-times raises `AttributeError: 'list' object has no attribute 'tzinfo'` before any request, a runtime failure under the defect rule.
+- **Evidence:** [`docs/departures/evidence/date-array-query-serialization.md`](../../docs/departures/evidence/date-array-query-serialization.md)
 
 ### `date-header-constructor-example`
 

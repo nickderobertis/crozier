@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "mojaloop-connection-manager",
+  "corpus_spec_ref": "3498b10df04b8d37b5c2a5abb6e60995ba97355c",
+  "corpus_spec_url": "https://raw.githubusercontent.com/mojaloop/connection-manager-api/3498b10df04b8d37b5c2a5abb6e60995ba97355c/src/api/swagger.yaml"
+}
