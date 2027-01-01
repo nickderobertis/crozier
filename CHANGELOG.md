@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.213](https://github.com/nickderobertis/crozier/compare/v0.0.212...v0.0.213) - 2027-01-01
+
+### Fixed
+
+- *(generator)* match the example values Fern takes from the document ([#1252](https://github.com/nickderobertis/crozier/pull/1252))
+
 ## [0.0.212](https://github.com/nickderobertis/crozier/compare/v0.0.211...v0.0.212) - 2026-12-31
 
 ### Fixed
