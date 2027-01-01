@@ -1,0 +1,10 @@
+
+
+import typing
+
+from .service_settings_services_dns_setting_dns_proxy_object import ServiceSettingsServicesDnsSettingDnsProxyObject
+from .service_settings_services_dns_setting_servers import ServiceSettingsServicesDnsSettingServers
+
+ServiceSettingsServicesDnsSetting = typing.Union[
+    ServiceSettingsServicesDnsSettingServers, ServiceSettingsServicesDnsSettingDnsProxyObject
+]

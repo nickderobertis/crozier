@@ -1225,6 +1225,12 @@
       ]
     },
     "docs/fern-measurements/worked-examples/nested-union-pairs/fern-expected": {},
+    "docs/fern-measurements/worked-examples/none-tagged-variant/expected-literals/fern-expected": {
+      "excluded": [
+        ".crozier-overlay.json"
+      ]
+    },
+    "docs/fern-measurements/worked-examples/none-tagged-variant/fern-expected": {},
     "docs/fern-measurements/worked-examples/nullable-tagged-members/expected-literals/fern-expected": {
       "excluded": [
         ".crozier-overlay.json"
@@ -1618,6 +1624,7 @@
     "tests/fixtures/adyen-managed-risk-notification/expected": {},
     "tests/fixtures/adyen-report-notification/expected": {},
     "tests/fixtures/agco-ats/expected": {},
+    "tests/fixtures/agentbench-openhands/expected": {},
     "tests/fixtures/agrirouter-g4/expected": {},
     "tests/fixtures/ahasend-api/expected": {},
     "tests/fixtures/ahasend-api/expected-literals": {
@@ -1656,6 +1663,7 @@
     },
     "tests/fixtures/api-openverse-org/expected": {},
     "tests/fixtures/apicurio.local-registry/expected": {},
+    "tests/fixtures/apideck-file-storage-10/expected": {},
     "tests/fixtures/apideck-hris-10/expected": {},
     "tests/fixtures/apideck-sms-10-14/expected": {},
     "tests/fixtures/apideck.com-accounting/expected": {},
@@ -1704,6 +1712,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/ballerina-microsoft-teams/expected": {},
     "tests/fixtures/ballerina-optimizely/expected": {},
     "tests/fixtures/ballerina-paypal-payments/expected": {},
     "tests/fixtures/barchart-alerting/expected": {},
@@ -1716,6 +1725,7 @@
     },
     "tests/fixtures/billie-entry/expected": {},
     "tests/fixtures/billie/expected": {},
+    "tests/fixtures/billingo-python/expected": {},
     "tests/fixtures/bintable.com/expected": {},
     "tests/fixtures/biolm-lltp/expected": {},
     "tests/fixtures/bitdevkit-getting-started/expected": {},
@@ -1761,6 +1771,7 @@
     "tests/fixtures/clerk-backend/expected": {},
     "tests/fixtures/client-class-name/expected": {},
     "tests/fixtures/client-class-name/expected-flat": {},
+    "tests/fixtures/cnab-bundle-api/expected": {},
     "tests/fixtures/color.pizza/expected": {},
     "tests/fixtures/comfy-org-kling-lip-sync/expected": {},
     "tests/fixtures/comfy-org-kling-lip-sync/expected-literals": {
@@ -1778,6 +1789,7 @@
     },
     "tests/fixtures/cookie-parameters/expected": {},
     "tests/fixtures/couchbase-cloud/expected": {},
+    "tests/fixtures/cpad-team1/expected": {},
     "tests/fixtures/cphos-ai-question/expected": {},
     "tests/fixtures/cradl/expected": {},
     "tests/fixtures/crozier-property-name/expected": {},
@@ -1800,6 +1812,7 @@
     "tests/fixtures/didhub-api/expected": {},
     "tests/fixtures/digit-leading-property/expected": {},
     "tests/fixtures/dipjyotimetia-friday/expected": {},
+    "tests/fixtures/directus-field-actions/expected": {},
     "tests/fixtures/direktiv-v2/expected": {},
     "tests/fixtures/discord-com/expected": {},
     "tests/fixtures/discourse.local/expected": {},
@@ -1870,6 +1883,7 @@
     "tests/fixtures/eos.local-extra-fields-forbid/expected-flat": {},
     "tests/fixtures/eos.local/expected": {},
     "tests/fixtures/eozilla/expected": {},
+    "tests/fixtures/epilot-blueprint-manifest/expected": {},
     "tests/fixtures/epilot-event-catalog/expected": {},
     "tests/fixtures/eqivo-apostrophe-enums/expected": {},
     "tests/fixtures/eqivo-apostrophe-enums/expected-literals": {
@@ -1895,6 +1909,7 @@
     "tests/fixtures/finotest-storage/expected": {},
     "tests/fixtures/fiware-context-generator/expected": {},
     "tests/fixtures/fixa-observe/expected": {},
+    "tests/fixtures/flagsmith-mcp/expected": {},
     "tests/fixtures/flask-example-heroku/expected": {},
     "tests/fixtures/fletch-mcp/expected": {},
     "tests/fixtures/flir-camweb/expected": {},
@@ -1915,6 +1930,7 @@
     "tests/fixtures/g4brym-download-manager/expected": {},
     "tests/fixtures/gambitcomm.local-mimic/expected": {},
     "tests/fixtures/gando-partner/expected": {},
+    "tests/fixtures/gatcha-games-admin/expected": {},
     "tests/fixtures/geoserver-oseo-stac/expected": {},
     "tests/fixtures/geoserver-oseo-stac/expected-literals": {
       "excluded": [
@@ -2030,6 +2046,7 @@
     },
     "tests/fixtures/konfig-factorial/expected": {},
     "tests/fixtures/konfig-lucca-organization/expected": {},
+    "tests/fixtures/konfig-redkik/expected": {},
     "tests/fixtures/konfig-uploadcare-upload/expected": {},
     "tests/fixtures/kong-mcp-registry/expected": {},
     "tests/fixtures/kraken-futures/expected": {},
@@ -2099,6 +2116,7 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/microsoft-adme-reservoir/expected": {},
     "tests/fixtures/microsoft-adme-seismic/expected": {},
     "tests/fixtures/millenium-falcon-challenge/expected": {},
     "tests/fixtures/milvus-restful-v2-3/expected": {},
@@ -2123,10 +2141,13 @@
     "tests/fixtures/mojaloop-connection-manager/expected": {},
     "tests/fixtures/moonshot-web-api/expected": {},
     "tests/fixtures/mosip-esignet/expected": {},
+    "tests/fixtures/myprojointapi/expected": {},
     "tests/fixtures/mysftpgo/expected": {},
+    "tests/fixtures/nb-bond-api/expected": {},
     "tests/fixtures/ndw-accessibility-map/expected": {},
     "tests/fixtures/nebras-ozone-bank-data-sharing/expected": {},
     "tests/fixtures/nested-core-imports/expected": {},
+    "tests/fixtures/nestia-fireblocks/expected": {},
     "tests/fixtures/netbox.dev/expected": {},
     "tests/fixtures/netgsm-sms/expected": {},
     "tests/fixtures/nexmo-messages/expected": {},
@@ -2227,6 +2248,7 @@
       ]
     },
     "tests/fixtures/openintegrationhub-secret-service/expected": {},
+    "tests/fixtures/openiotrsp/expected": {},
     "tests/fixtures/openlinksw-osdb/expected": {},
     "tests/fixtures/openparser-ocr/expected": {},
     "tests/fixtures/openparser-ocr/expected-literals": {
@@ -2255,6 +2277,7 @@
     "tests/fixtures/paloalto-cspm-reports/expected": {},
     "tests/fixtures/paloalto-cspm-search-manager/expected": {},
     "tests/fixtures/paloalto-remote-networks/expected": {},
+    "tests/fixtures/pan-device-settings/expected": {},
     "tests/fixtures/panoptes/expected": {},
     "tests/fixtures/parcelis-api/expected": {},
     "tests/fixtures/parcelis-api/expected-literals": {
@@ -2276,7 +2299,9 @@
     "tests/fixtures/power-pro-v3/expected": {},
     "tests/fixtures/powerx-capability/expected": {},
     "tests/fixtures/prism-agent-dereferenced/expected": {},
+    "tests/fixtures/prisma-access-scep-profiles/expected": {},
     "tests/fixtures/prisma-cloud-entitlement/expected": {},
+    "tests/fixtures/prl-harvester/expected": {},
     "tests/fixtures/prometheus-x-edge-computing/expected": {},
     "tests/fixtures/prosody-mod-rest/expected": {},
     "tests/fixtures/protoform-conformance/expected": {},
@@ -2993,6 +3018,7 @@
     "tests/fixtures/sftpgo/expected": {},
     "tests/fixtures/sharry/expected": {},
     "tests/fixtures/short-io/expected": {},
+    "tests/fixtures/shumoku/expected": {},
     "tests/fixtures/sigstore-rekor/expected": {},
     "tests/fixtures/sim-logs/expected": {},
     "tests/fixtures/sim-tables/expected": {},
@@ -3049,6 +3075,8 @@
         ".crozier-overlay.json"
       ]
     },
+    "tests/fixtures/sundsvall-billing-data-collector/expected": {},
+    "tests/fixtures/sundsvall-caremanagement/expected": {},
     "tests/fixtures/sundsvall-case-management/expected": {},
     "tests/fixtures/sundsvall-contactsettings/expected": {},
     "tests/fixtures/sundsvall-eventlog/expected": {},
@@ -3069,6 +3097,7 @@
     "tests/fixtures/swagger-petstore-organization/expected-flat": {},
     "tests/fixtures/swagger-petstore/expected": {},
     "tests/fixtures/swagger-petstore/expected-flat": {},
+    "tests/fixtures/synack-asset-v2/expected": {},
     "tests/fixtures/synthwerk-llm/expected": {},
     "tests/fixtures/synthwerk-llm/expected-literals": {
       "excluded": [
@@ -3076,6 +3105,7 @@
       ]
     },
     "tests/fixtures/tag-based-grouping/expected": {},
+    "tests/fixtures/tailscale-api/expected": {},
     "tests/fixtures/takserver/expected": {},
     "tests/fixtures/tally/expected": {},
     "tests/fixtures/tamoss/expected": {},
@@ -3113,6 +3143,7 @@
     "tests/fixtures/tsg-wallet/expected": {},
     "tests/fixtures/tsinterceptor/expected": {},
     "tests/fixtures/tura-notes/expected": {},
+    "tests/fixtures/tutur3u-platform/expected": {},
     "tests/fixtures/tuxedo-dapp/expected": {},
     "tests/fixtures/tuxedo-dapp/expected-literals": {
       "excluded": [
@@ -3135,6 +3166,7 @@
     "tests/fixtures/vaultpay/expected": {},
     "tests/fixtures/vaultspec-a2a/expected": {},
     "tests/fixtures/vellum-gateway/expected": {},
+    "tests/fixtures/veriworkly/expected": {},
     "tests/fixtures/videodotdev-api/expected": {},
     "tests/fixtures/viskit-studio/expected": {},
     "tests/fixtures/vocode-core/expected": {},
@@ -3173,8 +3205,10 @@
     "tests/fixtures/worldcoin-signup-sequencer/expected": {},
     "tests/fixtures/writeonly-fields/expected": {},
     "tests/fixtures/wso2-api-manager-admin/expected": {},
+    "tests/fixtures/wso2-devportal/expected": {},
     "tests/fixtures/xero.com-xero-payroll-au/expected": {},
     "tests/fixtures/xfsc-oidc-identity-resolver/expected": {},
+    "tests/fixtures/xyz-hub/expected": {},
     "tests/fixtures/yasosu-public/expected": {},
     "tests/fixtures/yoshrote-jobbers/expected": {},
     "tests/fixtures/yourbrand-ticketing/expected": {},

@@ -59,9 +59,9 @@ candidate. It is also the open-row list for the completion report.
 | `combo-body-property-named-as-path-param` | `interaction-proven` | 3535 | 0 |
 | `combo-document-operation-security` | `interaction-proven` | 3165 | 0 |
 | `combo-document-security-security-empty` | `interaction-proven` | 3059 | 0 |
-| `combo-echo-body-effective-anonymous` | `interaction-proven` | 3123 | 0 |
-| `combo-echo-body-effective-non-oauth-required` | `interaction-proven` | 3094 | 0 |
-| `combo-echo-body-effective-oauth2` | `interaction-proven` | 3248 | 0 |
+| `combo-echo-body-effective-anonymous` | `search-incomplete` | 3123 | 2992 |
+| `combo-echo-body-effective-non-oauth-required` | `search-incomplete` | 3094 | 2970 |
+| `combo-echo-body-effective-oauth2` | `search-incomplete` | 3248 | 3117 |
 | `combo-error-multiple-media` | `interaction-proven` | 3084 | 0 |
 | `combo-error-object` | `interaction-proven` | 3344 | 0 |
 | `combo-errors-shared-ref` | `search-incomplete` | 3568 | 3482 |
@@ -266,9 +266,6 @@ witness has an empty `unmatched` list, and its scoped golden test byte-matches.
 |---|---:|---:|---|
 | `combo-document-operation-security` | 47 | 13 | `ahasend-api` |
 | `combo-document-security-security-empty` | 21 | 18 | `billie` |
-| `combo-echo-body-effective-anonymous` | 16 | 16 | `apache.org` |
-| `combo-echo-body-effective-non-oauth-required` | 14 | 14 | `alma-france` |
-| `combo-echo-body-effective-oauth2` | 6 | 6 | `swagger-petstore` |
 | `combo-error-object` | 29 | 28 | `apideck.com-proxy` |
 | `combo-form-urlencoded-union-body` | 1 | 1 | `grantly` |
 | `combo-header-param-ref-string-enum` | 1 | 1 | `ecommerce-ai-skills-runtime` |
@@ -280,6 +277,11 @@ witness has an empty `unmatched` list, and its scoped golden test byte-matches.
 | `combo-success-json-beside-binary-schema` | 3 | 3 | `apicurio.local-registry` |
 | `combo-success-json-beside-download` | 2 | 2 | `osparc-simcore-webserver` |
 | `combo-success-text-beside-download` | 3 | 3 | `chat-rest-api` |
+
+The three `combo-echo-body-effective-*` rows were screened then too, and ran their arms on all
+16 (`anonymous`), 14 (`non-oauth-required`) and 6 (`oauth2`) declarers. Those arms belonged to a
+content-type rule crozier no longer has, so the keys rest on
+[independent handling](../combination-independence.toml) instead.
 
 The same screen ran the three arms below and none executed, so they were removed
 and those rows stay open: a required inline query object over its 3 declarers (none

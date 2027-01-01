@@ -798,14 +798,22 @@ OPTIONAL_BODY_SCHEMAS = (
     "    Labels:\n      type: object\n      additionalProperties:\n        type: string\n"
     "    Pick:\n      oneOf:\n        - type: string\n        - type: integer\n"
 )
-ECHO_PATHS = (
-    "  /kennels:\n    post:\n      operationId: createKennel\n      requestBody:\n        content:\n"
-    "          application/xml:\n            schema:\n              type: object\n"
-    '          application/json:\n            schema:\n              $ref: "#/components/schemas/Kennel"\n'
-    '      responses:\n        "200":\n          description: ok\n          content:\n            application/json:\n'
-    '              schema:\n                $ref: "#/components/schemas/Kennel"\n'
-)
+
+
+def echo_paths(answer: str = "Kennel") -> str:
+    """One operation taking a `Kennel`, its JSON second to an inline XML schema, and answering `answer`."""
+    return (
+        "  /kennels:\n    post:\n      operationId: createKennel\n      requestBody:\n        content:\n"
+        "          application/xml:\n            schema:\n              type: object\n"
+        '          application/json:\n            schema:\n              $ref: "#/components/schemas/Kennel"\n'
+        '      responses:\n        "200":\n          description: ok\n          content:\n'
+        "            application/json:\n              schema:\n"
+        f'                $ref: "#/components/schemas/{answer}"\n'
+    )
+
+
 KENNEL = "    Kennel:\n      type: object\n      properties:\n        name:\n          type: string\n"
+LITTERS = "    Litter:\n      type: object\n      properties:\n        size:\n          type: integer\n"
 BEARER = "  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n"
 ENTRY = (
     '  /entries:\n    get:\n      operationId: getEntry\n      responses:\n        "200":\n'
@@ -1011,7 +1019,7 @@ def emptied(statuses: str) -> str:
     )
 
 
-FLATTEN_ALL = r"src/ir.rs::Builder::add_object[let inlined_by_base = if nullable_annotation \x7c\x7c cyclic_parent \{]"
+FLATTEN_ALL = r"src/ir.rs::Builder::add_object[let inlined_by_base = if nullable_annotation \{]"
 PROMOTED = r"src/ir.rs::promote_required_parent_properties[if !required && !read_only \{]"
 MAP_ARM = r"src/ir.rs::base_type_ref[^ {4}if is_map\(schema\) \{]"
 MAP_ANY_OF = r"src/ir.rs::prefer_map_to_union[if schema\.any_of\.is_some\(\)]"
@@ -1032,11 +1040,6 @@ MIXED_MEDIA_ARM = (
 )
 
 
-# The echo guard's last operand, which the anonymous and OAuth2 echo rows audit as
-# their shared condition rather than declare as an interaction site.
-ECHO_ANONYMOUS = r"src/ir.rs::body_response_same_ref[=\(false, false\) => true,]"
-ECHO_OAUTH = r"src/ir.rs::body_response_same_ref[=\(true, _\) => true,]"
-ECHO_GUARD = r"src/ir.rs::body_response_same_ref[=\(false, true\) => false,]"
 BASIC_REQUIRED = r"src/emit.rs::auth_wrapper_parts[=^ {16}format!\(.*httpx\.BasicAuth\(self\._get_]"
 OBJECT_QUERY = r"src/ir.rs::requires_object_query[=!schema\.properties\.is_empty\(\)]"
 REFERENCED_OBJECT_QUERY = r"src/ir.rs::requires_object_query[if declares_object\(target\) \{]"
@@ -1215,23 +1218,57 @@ BAY_MULTIPART = (
 
 
 OUTCOMES = (
-    # Required non-OAuth security holds the echo flag false. The body is its JSON
-    # `$ref` whatever media type the document lists first, so the header is dropped
-    # with the flag either way: the certified pair sends none for this bearer document
-    # (`body-shape-read-from-non-json-media`).
+    # A body the operation answers with keeps its model and drops the header, whatever the
+    # security; answering with another component, the same operation inlines the body and
+    # sends it. Security reads nothing here, so each of the three keys holds the same pair
+    # of outcomes under its own.
     Outcome(
         "combo-echo-body-effective-non-oauth-required",
         Run(
-            operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n"),
-            ran=(ECHO_GUARD,),
-            skipped=(ECHO_ANONYMOUS, ECHO_OAUTH),
+            operation_document(echo_paths(), BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n"),
+            holds=(("types/kennel.py", "class Kennel("),),
             lacks=((RAW, '"content-type"'),),
         ),
         Run(
-            operation_document(ECHO_PATHS, "  schemas:\n" + KENNEL),
-            ran=(ECHO_ANONYMOUS,),
-            skipped=(ECHO_GUARD, ECHO_OAUTH),
+            operation_document(
+                echo_paths("Litter"), BEARER + "  schemas:\n" + KENNEL + LITTERS, "security:\n  - bearerAuth: []\n"
+            ),
+            holds=((RAW, '"content-type": "application/json"'),),
+            lacks=(("__init__.py", "Kennel"),),
+        ),
+    ),
+    Outcome(
+        "combo-echo-body-effective-anonymous",
+        Run(
+            operation_document(
+                echo_paths(), BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n  - {}\n"
+            ),
+            holds=(("types/kennel.py", "class Kennel("),),
             lacks=((RAW, '"content-type"'),),
+        ),
+        Run(
+            operation_document(
+                echo_paths("Litter"),
+                BEARER + "  schemas:\n" + KENNEL + LITTERS,
+                "security:\n  - bearerAuth: []\n  - {}\n",
+            ),
+            holds=((RAW, '"content-type": "application/json"'),),
+            lacks=(("__init__.py", "Kennel"),),
+        ),
+    ),
+    Outcome(
+        "combo-echo-body-effective-oauth2",
+        Run(
+            operation_document(echo_paths(), OAUTH + "  schemas:\n" + KENNEL, "security:\n  - kennelOAuth: []\n"),
+            holds=(("types/kennel.py", "class Kennel("),),
+            lacks=((RAW, '"content-type"'),),
+        ),
+        Run(
+            operation_document(
+                echo_paths("Litter"), OAUTH + "  schemas:\n" + KENNEL + LITTERS, "security:\n  - kennelOAuth: []\n"
+            ),
+            holds=((RAW, '"content-type": "application/json"'),),
+            lacks=(("__init__.py", "Kennel"),),
         ),
     ),
     # A download first beside JSON: JSON beats it, so its own arm returns and
@@ -1626,40 +1663,6 @@ OUTCOMES = (
             ran=(UNAUTHENTICATED,),
             skipped=(BASIC_REQUIRED,),
             lacks=(("core/client_wrapper.py", REQUIRED_BASIC),),
-        ),
-    ),
-    # An anonymous alternative beside a bearer requirement skips the required-security
-    # return, so the echo flag holds; the header is dropped with the flag or without it.
-    Outcome(
-        "combo-echo-body-effective-anonymous",
-        Run(
-            operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n  - {}\n"),
-            ran=(ECHO_ANONYMOUS,),
-            skipped=(ECHO_GUARD,),
-            lacks=((RAW, '"content-type"'),),
-        ),
-        Run(
-            operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n"),
-            ran=(ECHO_GUARD,),
-            skipped=(ECHO_ANONYMOUS,),
-            lacks=((RAW, '"content-type"'),),
-        ),
-    ),
-    # Required OAuth2 security skips the required-security return a bearer one takes,
-    # so the echo flag holds; the header is dropped with the flag or without it.
-    Outcome(
-        "combo-echo-body-effective-oauth2",
-        Run(
-            operation_document(ECHO_PATHS, OAUTH + "  schemas:\n" + KENNEL, "security:\n  - kennelOAuth: []\n"),
-            ran=(ECHO_OAUTH,),
-            skipped=(ECHO_GUARD,),
-            lacks=((RAW, '"content-type"'),),
-        ),
-        Run(
-            operation_document(ECHO_PATHS, BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n"),
-            ran=(ECHO_GUARD,),
-            skipped=(ECHO_OAUTH,),
-            lacks=((RAW, '"content-type"'),),
         ),
     ),
     # A required query object with properties is built as its class in the worked call,
@@ -2089,27 +2092,6 @@ class RegionUnionReportTest(unittest.TestCase):
             self.assertEqual(source.parent.name, RegionUnionReport.read(path, pattern).key)
 
 
-def echo_call(security: str = "", answer: str = "Waybill") -> str:
-    """One operation posting a `Waybill` and answering `answer`, under `security`."""
-    return (
-        "  /waybills:\n    post:\n      operationId: fileWaybill\n"
-        + security
-        + "      requestBody:\n        required: true\n        content:\n          application/json:\n"
-        + '            schema:\n              $ref: "#/components/schemas/Waybill"\n'
-        + '      responses:\n        "200":\n          description: ok\n          content:\n'
-        + f'            application/json:\n              schema:\n                $ref: "#/components/schemas/{answer}"\n'
-    )
-
-
-WAYBILL_SCHEMAS = (
-    "  schemas:\n    Waybill:\n      type: object\n      properties:\n        consignee:\n          type: string\n"
-    "    Receipt:\n      type: object\n      properties:\n        stamp:\n          type: string\n"
-)
-OAUTH_SCHEME = (
-    "  securitySchemes:\n    gate:\n      type: oauth2\n      flows:\n        clientCredentials:\n"
-    "          tokenUrl: https://example.invalid/token\n          scopes: {}\n"
-)
-KEY_SCHEME = "  securitySchemes:\n    gate:\n      type: apiKey\n      in: header\n      name: X-Gate\n"
 BEARER_SCHEME = "  securitySchemes:\n    gate:\n      type: http\n      scheme: bearer\n"
 OWN_GATE = "      security:\n        - gate: []\n"
 NO_GATE = "      security: []\n"
@@ -2613,27 +2595,6 @@ INTERACTION_ARMS: dict[str, InteractionArm] = {
         {
             "document requirement alone": operation_document(gated_call(), BEARER_SCHEME, ROOT_GATE),
             "operation requirement alone": operation_document(gated_call(OWN_GATE), BEARER_SCHEME),
-        },
-    ),
-    "combo-echo-body-effective-oauth2": InteractionArm(
-        operation_document(echo_call(OWN_GATE), WAYBILL_SCHEMAS + OAUTH_SCHEME),
-        {
-            "echo alone": operation_document(echo_call(), WAYBILL_SCHEMAS),
-            "oauth2 alone": operation_document(echo_call(OWN_GATE, "Receipt"), WAYBILL_SCHEMAS + OAUTH_SCHEME),
-        },
-    ),
-    "combo-echo-body-effective-non-oauth-required": InteractionArm(
-        operation_document(echo_call(OWN_GATE), WAYBILL_SCHEMAS + KEY_SCHEME),
-        {
-            "echo alone": operation_document(echo_call(), WAYBILL_SCHEMAS),
-            "required key alone": operation_document(echo_call(OWN_GATE, "Receipt"), WAYBILL_SCHEMAS + KEY_SCHEME),
-        },
-    ),
-    "combo-echo-body-effective-anonymous": InteractionArm(
-        operation_document(echo_call(), WAYBILL_SCHEMAS),
-        {
-            "echo under a required key": operation_document(echo_call(OWN_GATE), WAYBILL_SCHEMAS + KEY_SCHEME),
-            "anonymous alone": operation_document(echo_call("", "Receipt"), WAYBILL_SCHEMAS),
         },
     ),
     "combo-streaming-method-name": InteractionArm(

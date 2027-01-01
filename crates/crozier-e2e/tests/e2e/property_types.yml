@@ -1,0 +1,738 @@
+# The shapes behind the `property_types` tests, one group of schemas per cause of
+# `docs/byte-match-ledger-measurements/causes.tsv` it names, with the neighbours
+# measured beside each. Written for these tests; the certified pair's own tree of
+# it compares clean in both enum modes.
+openapi: 3.1.0
+info:
+  title: Orchard Office
+  version: 1.0.0
+servers:
+  - url: https://orchard.example.com
+paths:
+  /imports:
+    post:
+      operationId: importCrates
+      tags: [crates]
+      requestBody:
+        content:
+          multipart/form-data:
+            # fragment-ref-without-slash
+            schema:
+              allOf:
+                - $ref: '#components/schemas/BaseImport'
+                - properties:
+                    data:
+                      type: string
+                      format: binary
+                      description: The crate list.
+      responses:
+        '204':
+          description: Imported.
+  /crates:
+    post:
+      operationId: createCrate
+      tags: [crates]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deposit]
+              properties:
+                # inline-body-sole-ref-union-property
+                grower:
+                  anyOf:
+                    - $ref: '#/components/schemas/Grower'
+                picker:
+                  oneOf:
+                    - $ref: '#/components/schemas/Grower'
+                # nullable-object-leaf-of-nested-map
+                shelves:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    additionalProperties:
+                      anyOf:
+                        - type: object
+                          properties:
+                            weight:
+                              type: number
+                          required: [weight]
+                        - type: 'null'
+                plainShelves:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        weight:
+                          type: number
+                permissions:
+                  type: object
+                  additionalProperties:
+                    type: array
+                    items:
+                      type: string
+                      enum: [pick, pack]
+                weights:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties:
+                      type: [number, string]
+                labels:
+                  type: array
+                  items:
+                    description: A label on the crate.
+                    allOf:
+                      - $ref: '#/components/schemas/Label'
+                bareLabels:
+                  type: array
+                  items:
+                    allOf:
+                      - $ref: '#/components/schemas/Label'
+                typedLabels:
+                  type: array
+                  items:
+                    type: object
+                    allOf:
+                      - $ref: '#/components/schemas/Label'
+                nullableLabels:
+                  type: array
+                  items:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/Label'
+                deposit:
+                  anyOf:
+                    - $ref: '#/components/schemas/BigAmount'
+                    - type: 'null'
+                notices:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        email:
+                          type: string
+      responses:
+        '200':
+          description: The crate.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  # inline-nullable-sole-ref-union-property
+                  newCrate:
+                    description: The crate, if one was packed.
+                    nullable: true
+                    oneOf:
+                      - $ref: '#/components/schemas/Grower'
+                  # inline-described-sole-ref-union-property
+                  stats:
+                    description: The crate's figures.
+                    oneOf:
+                      - $ref: '#/components/schemas/Label'
+                  # inline-open-map-with-alternatives-is-map
+                  data:
+                    additionalProperties: true
+                    oneOf:
+                      - $ref: '#/components/schemas/Grower'
+                      - $ref: '#/components/schemas/Label'
+                  labels:
+                    type: array
+                    items:
+                      description: A label on the crate.
+                      allOf:
+                        - $ref: '#/components/schemas/Label'
+  /labels:
+    get:
+      operationId: listLabels
+      tags: [labels]
+      responses:
+        '200':
+          description: The labels.
+          content:
+            application/json:
+              schema:
+                # response-array-item-sole-allof-ref-copied
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/Label'
+  /labels/described:
+    get:
+      operationId: listDescribedLabels
+      tags: [labels]
+      responses:
+        '200':
+          description: The labels.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  description: One label.
+                  allOf:
+                    - $ref: '#/components/schemas/Label'
+  /labels/typed:
+    get:
+      operationId: listTypedLabels
+      tags: [labels]
+      responses:
+        '200':
+          description: The labels.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  allOf:
+                    - $ref: '#/components/schemas/Label'
+  /valve:
+    put:
+      operationId: setValve
+      tags: [valve]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              # unrecognized-type-name-is-unknown
+              type: bool
+      responses:
+        '204':
+          description: Set.
+  /swatches:
+    post:
+      operationId: createSwatch
+      tags: [swatches]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Swatch'
+      responses:
+        '204':
+          description: Created.
+  /rules:
+    post:
+      operationId: createRule
+      tags: [rules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rule'
+      responses:
+        '204':
+          description: Created.
+  /auctions:
+    post:
+      operationId: createAuction
+      tags: [auctions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Auction'
+      responses:
+        '204':
+          description: Created.
+  /patches:
+    patch:
+      operationId: patchOrchard
+      tags: [patches]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchDocument'
+      responses:
+        '204':
+          description: Patched.
+components:
+  schemas:
+    Grower:
+      type: object
+      properties:
+        name:
+          type: string
+    Label:
+      type: object
+      properties:
+        text:
+          type: string
+
+    # annotated-sole-ref-array-item, typed-sole-ref-array-item
+    Transfer:
+      type: object
+      properties:
+        described:
+          type: array
+          items:
+            description: One label of the transfer.
+            allOf:
+              - $ref: '#/components/schemas/Label'
+        readOnlyItems:
+          type: array
+          items:
+            readOnly: true
+            allOf:
+              - $ref: '#/components/schemas/Label'
+        typed:
+          type: array
+          items:
+            type: object
+            allOf:
+              - $ref: '#/components/schemas/Label'
+        nullableItems:
+          type: array
+          items:
+            nullable: true
+            description: One label or none.
+            allOf:
+              - $ref: '#/components/schemas/Label'
+    DescribedLabels:
+      type: array
+      description: The labels.
+      items:
+        description: One label.
+        allOf:
+          - $ref: '#/components/schemas/Label'
+    NullableLabels:
+      type: array
+      items:
+        nullable: true
+        allOf:
+          - $ref: '#/components/schemas/Label'
+    TypedLabels:
+      type: array
+      items:
+        type: object
+        allOf:
+          - $ref: '#/components/schemas/Label'
+
+    # unrecognized-type-name-is-unknown, unrecognized-type-description-dropped
+    Swatch:
+      type: object
+      required: [tint, maybeTint, ripeness, chosenTint]
+      properties:
+        tint:
+          type: color
+          description: The tint.
+        maybeTint:
+          type: color
+          nullable: true
+          description: The tint, if any.
+        ripeness:
+          type: uint64
+          description: How ripe.
+        optionalRipeness:
+          type: uint64
+          description: How ripe, if known.
+        shades:
+          type: array
+          description: The shades.
+          items:
+            type: color
+            description: One shade.
+        chosenTint:
+          type: color
+          enum: [red, green]
+          description: The chosen tint.
+
+    # format-only-string-property-is-unknown
+    Event:
+      type: object
+      required: [actorName]
+      properties:
+        actorName:
+          format: string
+          description: Who did it.
+          example: John Smith
+        place:
+          format: string
+          description: Where.
+        tags:
+          type: array
+          items:
+            format: string
+
+    # fragment-ref-without-slash
+    BaseImport:
+      type: object
+      properties:
+        source:
+          type: string
+    Import:
+      allOf:
+        - $ref: '#components/schemas/BaseImport'
+        - type: object
+          properties:
+            batch:
+              type: string
+    ImportHolder:
+      type: object
+      properties:
+        held:
+          $ref: '#components/schemas/BaseImport'
+
+    # string-property-makes-component-unknown
+    RouteProperties:
+      description: How a route is drawn.
+      properties:
+        type: object
+        properties:
+          trace:
+            type: string
+        additionalProperties:
+          type: object
+          properties:
+            length:
+              type: number
+
+    # multi-type-object-with-boolean-property
+    Definition:
+      type: [object, boolean]
+      description: A schema or a flag.
+      properties:
+        title:
+          type: string
+        default: true
+    PlainDefinition:
+      type: [object, boolean]
+      description: A schema or a flag.
+      properties:
+        title:
+          type: string
+    TextDefinition:
+      type: [object, boolean]
+      description: A schema or a flag.
+      properties:
+        title: string
+    Sketch:
+      type: object
+      properties:
+        outline:
+          type: object
+          description: The outline.
+          properties:
+            type: object
+        filling:
+          type: [object, string]
+          description: The filling.
+          properties:
+            shade: true
+
+    # null-only-composition-nullable-at-reference,
+    # null-component-union-member-not-optional
+    Kind:
+      type: string
+      enum: [tree, bush]
+    PlainNull:
+      type: 'null'
+    ComposedNull:
+      oneOf:
+        - type: 'null'
+      type: 'null'
+    Signup:
+      type: object
+      properties:
+        via:
+          oneOf:
+            - $ref: '#/components/schemas/Kind'
+            - $ref: '#/components/schemas/PlainNull'
+        composedVia:
+          oneOf:
+            - $ref: '#/components/schemas/Kind'
+            - $ref: '#/components/schemas/ComposedNull'
+    AnyKind:
+      anyOf:
+        - $ref: '#/components/schemas/Kind'
+        - $ref: '#/components/schemas/ComposedNull'
+    AnyPlainKind:
+      anyOf:
+        - $ref: '#/components/schemas/Kind'
+        - $ref: '#/components/schemas/PlainNull'
+
+    # reference-to-nullable-reference-component
+    Mapping:
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/Label'
+    MappingOrNothing:
+      $ref: '#/components/schemas/Mapping'
+      nullable: true
+    Rule:
+      type: object
+      required: [name, requiredMapping]
+      properties:
+        name:
+          type: string
+        mapping:
+          $ref: '#/components/schemas/MappingOrNothing'
+        requiredMapping:
+          $ref: '#/components/schemas/MappingOrNothing'
+
+    # nullable-map-of-nullable-scalar-value
+    Settings:
+      type: object
+      properties:
+        tokens:
+          anyOf:
+            - type: object
+              additionalProperties:
+                anyOf:
+                  - type: string
+                  - type: 'null'
+            - type: 'null'
+        olderTokens:
+          type: object
+          nullable: true
+          additionalProperties:
+            anyOf:
+              - type: string
+              - type: 'null'
+
+    # union-member-map-value-nullable-3-0
+    Ingest:
+      type: object
+      properties:
+        query:
+          anyOf:
+            - type: string
+            - type: object
+              additionalProperties:
+                nullable: true
+                anyOf:
+                  - type: string
+                  - type: integer
+
+    # lone-oneof-object-outer-description-dropped
+    AppLink:
+      description: A linked application.
+      oneOf:
+        - type: object
+          required: [url]
+          properties:
+            url:
+              type: string
+    DescribedAppLink:
+      description: A linked application.
+      oneOf:
+        - type: object
+          description: The application itself.
+          properties:
+            url:
+              type: string
+    AnyAppLink:
+      description: A linked application.
+      anyOf:
+        - type: object
+          properties:
+            url:
+              type: string
+
+    # nullable-lone-object-outer-description-dropped
+    Reserve:
+      description: The reserve. Null when unknown.
+      anyOf:
+        - type: object
+          properties:
+            backed:
+              type: boolean
+        - type: 'null'
+    DescribedReserve:
+      description: The reserve. Null when unknown.
+      anyOf:
+        - type: object
+          description: The known reserve.
+          properties:
+            backed:
+              type: boolean
+        - type: 'null'
+
+    # enum-with-const-keeps-only-const
+    CredentialFormat:
+      type: string
+      enum: [anoncreds, jwt_vc_json]
+      const: jwt_vc_json
+    StrayFormat:
+      type: string
+      enum: [anoncreds, jwt_vc_json]
+      const: paper
+    Credential:
+      type: object
+      properties:
+        proof:
+          type: string
+          enum: [cwt, jwt]
+          const: jwt
+
+    # array-component-inline-union-typed-object-members
+    PatchDocument:
+      type: array
+      items:
+        type: object
+        oneOf:
+          - type: object
+            required: [op, value]
+            properties:
+              op:
+                type: string
+                enum: [add, replace]
+              value:
+                type: string
+          - type: object
+            required: [op, from]
+            properties:
+              op:
+                type: string
+                enum: [move]
+              from:
+                type: string
+
+    # map-of-inline-enum-array-hoists-item
+    Permission:
+      type: object
+      properties:
+        users:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              description: What the user may do.
+              enum: [distribute, delete]
+        guests:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              enum: [look, touch]
+
+    # array-of-map-multi-type-value-alias, array-of-map-inline-object-value
+    Comparison:
+      type: object
+      properties:
+        perWeek:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: [number, string]
+        notifications:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: object
+              properties:
+                email:
+                  type: string
+        grades:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
+              enum: [good, poor]
+        optionalWeeks:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: [number, string, 'null']
+
+    # nullable-object-leaf-of-nested-map, on a component
+    Store:
+      type: object
+      properties:
+        shelves:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              anyOf:
+                - type: object
+                  properties:
+                    weight:
+                      type: number
+                - type: 'null'
+        plainShelves:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: object
+              properties:
+                weight:
+                  type: number
+
+    # array-item-union-sibling-property-types-declared
+    ServiceRoute:
+      type: object
+      properties:
+        service:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                enum: [dns, ntp]
+              owner:
+                type: object
+                properties:
+                  team:
+                    type: string
+            oneOf:
+              - type: object
+                required: [source]
+                properties:
+                  source:
+                    type: string
+              - type: object
+                required: [sourceV6]
+                properties:
+                  sourceV6:
+                    type: string
+
+    # required-nullable-scalar-ref-example
+    BigAmount:
+      type: string
+      examples: ['1000000000000000000']
+    Address:
+      type: string
+      examples: ['0xabc']
+    Auction:
+      type: object
+      required: [duration, holders]
+      properties:
+        duration:
+          description: How long it runs.
+          anyOf:
+            - $ref: '#/components/schemas/BigAmount'
+            - type: 'null'
+        holders:
+          anyOf:
+            - type: array
+              items:
+                $ref: '#/components/schemas/Address'
+            - type: 'null'
+        optionalDuration:
+          anyOf:
+            - $ref: '#/components/schemas/BigAmount'
+            - type: 'null'

@@ -3510,8 +3510,8 @@ components:
 /// A property whose schema node is a JSON array (a `required` list misplaced
 /// inside `properties`) degrades to `Optional[Any]` rather than synthesizing a
 /// bogus type and a dangling import (issue #86). Every other non-schema scalar
-/// node degrades the same way, field by field — except a bare boolean, which
-/// Fern 5.163.1 reads as making the whole object unknown.
+/// node degrades the same way, field by field — except a bare boolean or string,
+/// which Fern reads as making the whole object unknown.
 #[test]
 fn malformed_property_schema_degrades_to_any() {
     let spec = r##"
@@ -3533,7 +3533,6 @@ paths:
                     type: array
                     items: { type: string }
                   required: [widgets]
-                  stringNode: not-a-schema
                   negativeNode: -1
                   positiveNode: 1
                   floatNode: 1.5
@@ -3551,7 +3550,6 @@ paths:
         "no bogus type is synthesized or imported:\n{resp}"
     );
     for (field, wire_name) in [
-        ("string_node", "stringNode"),
         ("negative_node", "negativeNode"),
         ("positive_node", "positiveNode"),
         ("float_node", "floatNode"),
@@ -3565,21 +3563,30 @@ paths:
         );
     }
 
-    // A bare *boolean* property is the one malformed node that does not degrade
-    // alone: Fern 5.163.1 reads the whole object as unknown, the way its
-    // fern-python-sdk 5.41.3 `webflow-v2` golden types the object member of
-    // `validations.additionalProperties`.
-    let with_boolean = render(&spec.replace(
-        "nullNode: null",
-        "nullNode: null\n                  boolNode: true",
-    ));
-    assert!(
-        !with_boolean.contains_key("src/acme/types/search_response.py")
-            && with_boolean["src/acme/client.py"].contains(
-                "def search(self, *, request_options: typing.Optional[RequestOptions] = None) -> typing.Any:"
-            ),
-        "a bare-boolean property makes the object unknown"
-    );
+    // A bare *boolean* or *string* property does not degrade alone: Fern reads
+    // the whole object as unknown, the way its fern-python-sdk 5.41.3
+    // `webflow-v2` golden types the object member of
+    // `validations.additionalProperties`, and the way the certified pair (Fern
+    // CLI 5.216.0 / fern-python-sdk 5.42.0) types a response whose property is
+    // the string `not-a-schema`, `string` or `object`.
+    for node in [
+        "boolNode: true",
+        "stringNode: not-a-schema",
+        "stringNode: string",
+        "stringNode: object",
+    ] {
+        let with_node = render(&spec.replace(
+            "nullNode: null",
+            &format!("nullNode: null\n                  {node}"),
+        ));
+        assert!(
+            !with_node.contains_key("src/acme/types/search_response.py")
+                && with_node["src/acme/client.py"].contains(
+                    "def search(self, *, request_options: typing.Optional[RequestOptions] = None) -> typing.Any:"
+                ),
+            "`{node}` makes the object unknown"
+        );
+    }
 }
 
 /// A property `$ref` naming a sibling property by JSON Pointer

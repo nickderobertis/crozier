@@ -1,0 +1,22 @@
+
+
+import typing
+
+from ..core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class HaConfigurationsGroupMonitoringPathMonitoringFailureCondition(enum.StrEnum):
+    """
+    Path monitoring failure condition
+    """
+
+    ANY = "any"
+    ALL = "all"
+
+    def visit(self, any: typing.Callable[[], T_Result], all_: typing.Callable[[], T_Result]) -> T_Result:
+        if self is HaConfigurationsGroupMonitoringPathMonitoringFailureCondition.ANY:
+            return any()
+        if self is HaConfigurationsGroupMonitoringPathMonitoringFailureCondition.ALL:
+            return all_()

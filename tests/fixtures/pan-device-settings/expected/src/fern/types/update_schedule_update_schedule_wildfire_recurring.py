@@ -1,0 +1,29 @@
+
+
+import typing
+
+from .update_schedule_update_schedule_wildfire_recurring_every15mins import (
+    UpdateScheduleUpdateScheduleWildfireRecurringEvery15Mins,
+)
+from .update_schedule_update_schedule_wildfire_recurring_every30mins import (
+    UpdateScheduleUpdateScheduleWildfireRecurringEvery30Mins,
+)
+from .update_schedule_update_schedule_wildfire_recurring_every_hour import (
+    UpdateScheduleUpdateScheduleWildfireRecurringEveryHour,
+)
+from .update_schedule_update_schedule_wildfire_recurring_every_min import (
+    UpdateScheduleUpdateScheduleWildfireRecurringEveryMin,
+)
+from .update_schedule_update_schedule_wildfire_recurring_none import UpdateScheduleUpdateScheduleWildfireRecurringNone
+from .update_schedule_update_schedule_wildfire_recurring_real_time import (
+    UpdateScheduleUpdateScheduleWildfireRecurringRealTime,
+)
+
+UpdateScheduleUpdateScheduleWildfireRecurring = typing.Union[
+    UpdateScheduleUpdateScheduleWildfireRecurringNone,
+    UpdateScheduleUpdateScheduleWildfireRecurringRealTime,
+    UpdateScheduleUpdateScheduleWildfireRecurringEveryMin,
+    UpdateScheduleUpdateScheduleWildfireRecurringEvery15Mins,
+    UpdateScheduleUpdateScheduleWildfireRecurringEvery30Mins,
+    UpdateScheduleUpdateScheduleWildfireRecurringEveryHour,
+]

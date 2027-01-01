@@ -13,12 +13,21 @@ use super::{crozier, repo_root};
 
 /// Generate the document in both enum modes and hand each package root to `check`.
 fn in_both_modes(check: impl Fn(&Path)) {
+    of_in_both_modes("spec_pool_request_details.yml", check);
+}
+
+/// The same for `document`, a file beside this one.
+fn of_in_both_modes(document: &str, check: impl Fn(&Path)) {
     let dir = tempfile::tempdir().expect("tempdir");
     for mode in ["python-enums", "literals"] {
         let out = dir.path().join(mode);
         crozier()
             .args(["generate", "python", "--spec"])
-            .arg(repo_root().join("crates/crozier-e2e/tests/e2e/spec_pool_request_details.yml"))
+            .arg(
+                repo_root()
+                    .join("crates/crozier-e2e/tests/e2e")
+                    .join(document),
+            )
             .arg("--output")
             .arg(&out)
             .args(["--package-name", "fern", "--enum-type", mode, "--no-config"])
@@ -338,7 +347,42 @@ fn a_body_shape_is_read_from_its_json_media() {
     });
 }
 
+const ECHOED_STREAMS: &str = "spec_pool_echoed_streams.yml";
+
+/// Cause `stream-condition-echo-content-type`: a body its own response echoes is
+/// sent with the condition beside it, so both halves of a `stream-condition`
+/// operation name its content type whatever secures them.
+#[test]
+fn a_stream_condition_echo_sends_its_content_type_under_every_security() {
+    of_in_both_modes(ECHOED_STREAMS, |root| {
+        for security in ["open", "bearer", "oauth", "either"] {
+            for (method, streams) in [
+                (format!("conditional_{security}"), "False"),
+                (format!("conditional_{security}_stream"), "True"),
+            ] {
+                sends(root, &method, &format!("\"stream\": {streams}"));
+                sends(root, &method, JSON_HEADER);
+            }
+        }
+    });
+}
+
+/// Cause `streamed-echo-model-dropped`: what a stream yields is a use of its
+/// component, which stays a public type, and so its body leaves the content type
+/// to httpx whatever secures it.
+#[test]
+fn a_streamed_echo_keeps_its_model() {
+    of_in_both_modes(ECHOED_STREAMS, |root| {
+        for security in ["open", "bearer", "oauth", "either"] {
+            let module = read(root, &format!("types/streamed_{security}.py"));
+            assert!(module.contains("(UniversalBaseModel):"), "{module}");
+            sends_no_content_type(root, &format!("watch_{security}"));
+        }
+    });
+}
+
 sdk_env_full_schema!("spec_pool_request_details.rs";
+    a_stream_condition_echo_sends_its_content_type_under_every_security,
     // A typed list under a non-JSON encoding is passed to httpx as it is, which
     // cannot send it. Certified pair: Fern matches.
     a_constant_header_counts_as_a_parameter_beside_a_body [
@@ -363,4 +407,5 @@ sdk_env_full_schema!("spec_pool_request_details.rs";
     an_inline_wrapper_of_one_reference_sends_the_content_type,
     an_octet_stream_array_of_files_is_a_list_of_files,
     a_body_shape_is_read_from_its_json_media,
+    a_streamed_echo_keeps_its_model,
 );

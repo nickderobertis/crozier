@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .scep_profiles_scep_challenge_dynamic import ScepProfilesScepChallengeDynamic
+from .scep_profiles_scep_challenge_fixed import ScepProfilesScepChallengeFixed
+from .scep_profiles_scep_challenge_none import ScepProfilesScepChallengeNone
+
+ScepProfilesScepChallenge = typing.Union[
+    ScepProfilesScepChallengeNone, ScepProfilesScepChallengeFixed, ScepProfilesScepChallengeDynamic
+]

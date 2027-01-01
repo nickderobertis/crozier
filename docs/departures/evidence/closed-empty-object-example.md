@@ -111,3 +111,24 @@ and for a whole or optional body, and the comparison recognises each
 correction with the same rule. `a_closed_empty_object_is_passed_empty_whole_optional_or_by_reference`
 in `crates/crozier-e2e/tests/e2e/gap_ledger_examples.rs` drives all three
 shapes beside an open object, whose placeholder stays.
+
+## The rule reads the call's own schema
+
+OxiBelt's admin API (sha256 prefix `5455d435`) has six operations whose body is a closed
+empty object, worked with equal lines in `reference.md`. `{"key": "value"}` fails each
+(`Additional properties are not allowed ('key' was unexpected)`) and `{}` passes. The
+earlier rule paired Fern's first placeholder with crozier's first `{}` it had not
+repaired, and stopped on an overlap. In another document (`14d0c552`), which declares no
+closed empty body at all, it accepted a placeholder over an open object, which is no
+defect.
+
+The rule now finds the call that holds the line, looks its argument up in the source
+document, and accepts `{}` only where that schema is closed and empty. The calls are
+paired in their order in the file.
+
+The journey `comparison_rules::equal_looking_closed_empty_bodies_are_each_explained`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:14d0c552a89b/closed-empty-object-example-rule-imprecise` and
+`output:5455d435d750/closed-empty-object-example-repeated-neighbours`.

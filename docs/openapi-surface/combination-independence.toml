@@ -230,3 +230,83 @@ condition = "doc.components.schemas.get(key)"
 first = {document = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-first/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-first/fern-expected", literals = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-first/expected-literals/fern-expected"}
 second = {document = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-second/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-second/fern-expected", literals = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-second/expected-literals/fern-expected"}
 both = {document = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-both/openapi.yml", python_enums = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-both/fern-expected", literals = "docs/fern-measurements/schema-independence/param-example-beside-ref-schema-both/expected-literals/fern-expected"}
+
+# Effective OAuth2 security (first) on an operation answering with its body's reference (second).
+[[combinations]]
+key = "combo-echo-body-effective-oauth2"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::all_operations_authenticated"
+condition = "let authed = effective.is_some_and(|reqs| !reqs.is_empty());"
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::auth_model"
+condition = "|| scheme.ty == SecuritySchemeType::OAuth2"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::request_and_response_refs_match"
+condition = "request_ref.is_some() && request_ref == response_ref"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/emit.rs::append_request_call_args"
+condition = "&& !ep.body_schema_is_success_response"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/operation-independence/echo-body-oauth2-first/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-oauth2-first/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-oauth2-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/operation-independence/echo-body-oauth2-second/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-oauth2-second/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-oauth2-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/operation-independence/echo-body-oauth2-both/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-oauth2-both/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-oauth2-both/expected-literals/fern-expected"}
+
+# Effective non-OAuth required security (first) on an operation answering with its body's reference (second).
+[[combinations]]
+key = "combo-echo-body-effective-non-oauth-required"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::all_operations_authenticated"
+condition = "let authed = effective.is_some_and(|reqs| !reqs.is_empty());"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::request_and_response_refs_match"
+condition = "request_ref.is_some() && request_ref == response_ref"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/emit.rs::append_request_call_args"
+condition = "&& !ep.body_schema_is_success_response"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-first/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-first/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-second/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-second/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-both/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-both/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-non-oauth-required-both/expected-literals/fern-expected"}
+
+# Effective anonymous security (first) on an operation answering with its body's reference (second).
+[[combinations]]
+key = "combo-echo-body-effective-anonymous"
+modes = ["python_enums", "literals"]
+
+[[combinations.conditions]]
+feature = "first"
+handler = "src/ir.rs::all_operations_authenticated"
+condition = "let authed = effective.is_some_and(|reqs| !reqs.is_empty());"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/ir.rs::request_and_response_refs_match"
+condition = "request_ref.is_some() && request_ref == response_ref"
+
+[[combinations.conditions]]
+feature = "second"
+handler = "src/emit.rs::append_request_call_args"
+condition = "&& !ep.body_schema_is_success_response"
+
+[combinations.documents]
+first = {document = "docs/fern-measurements/operation-independence/echo-body-anonymous-first/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-anonymous-first/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-anonymous-first/expected-literals/fern-expected"}
+second = {document = "docs/fern-measurements/operation-independence/echo-body-anonymous-second/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-anonymous-second/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-anonymous-second/expected-literals/fern-expected"}
+both = {document = "docs/fern-measurements/operation-independence/echo-body-anonymous-both/openapi.yml", python_enums = "docs/fern-measurements/operation-independence/echo-body-anonymous-both/fern-expected", literals = "docs/fern-measurements/operation-independence/echo-body-anonymous-both/expected-literals/fern-expected"}

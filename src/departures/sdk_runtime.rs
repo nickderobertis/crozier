@@ -297,16 +297,29 @@ pub(super) fn multipart_datetime_part_text(pair: &Pair<'_>, fern: &str, crozier:
         })
 }
 
+/// Whether `line` calls the `json` module (`json.dumps(…)`, `json.loads(…)`). A
+/// `json=` keyword, an `application/json` content type or a description naming
+/// JSON needs no import.
+/// Driven by `comparison_rules.rs`
+/// `an_unused_json_import_is_explained_beside_a_mention_of_json`.
+fn calls_json_module(line: &str) -> bool {
+    ["json.dumps(", "json.loads("].iter().any(|call| {
+        line.match_indices(call).any(|(at, _)| {
+            !line[..at]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        })
+    })
+}
+
 /// `multipart-datetime-part-text`'s `import json`, which Fern writes and
 /// crozier, every use of it now date-time text, no longer needs: Fern's line,
 /// paired with no line of crozier's at the place its neighbours meet.
 pub(super) fn multipart_datetime_unused_json(pair: &Pair<'_>) -> Result<Option<Region>, String> {
     if !is_raw_client(pair.rel)
         || pair.crozier.contains(&"import json")
-        || pair
-            .crozier
-            .iter()
-            .any(|line| names(line, "json") && !line.starts_with("from "))
+        || pair.crozier.iter().any(|line| calls_json_module(line))
     {
         return Ok(None);
     }
@@ -314,9 +327,7 @@ pub(super) fn multipart_datetime_unused_json(pair: &Pair<'_>) -> Result<Option<R
     let uses: Vec<&&str> = pair
         .fern
         .iter()
-        .filter(|line| {
-            !line.starts_with("from ") && !line.starts_with("import ") && names(line, "json")
-        })
+        .filter(|line| calls_json_module(line))
         .collect();
     let every_use_a_datetime_part = !uses.is_empty()
         && uses.iter().all(|line| {

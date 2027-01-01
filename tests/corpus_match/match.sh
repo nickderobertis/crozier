@@ -222,6 +222,23 @@ inventory=(
   prism_agent_dereferenced_matches_fern_output
   upbrr_release_workflow_matches_fern_output
   eltako_series64ipm_matches_fern_output
+  xyz_hub_matches_fern_output
+  prisma_access_scep_profiles_matches_fern_output
+  cpad_team1_matches_fern_output
+  epilot_blueprint_manifest_matches_fern_output
+  openiotrsp_matches_fern_output
+  shumoku_matches_fern_output
+  synack_asset_v2_matches_fern_output
+  microsoft_adme_reservoir_matches_fern_output
+  directus_field_actions_matches_fern_output
+  tailscale_api_matches_fern_output
+  nestia_fireblocks_matches_fern_output
+  myprojointapi_matches_fern_output
+  agentbench_openhands_matches_fern_output
+  flagsmith_mcp_matches_fern_output
+  cnab_bundle_api_matches_fern_output
+  nb_bond_api_matches_fern_output
+  pan_device_settings_matches_fern_output
   registered_literals_hashgraph_guardian_63ba2735_matches_fern_output
   registered_literals_samepage_network_openai_samepage_bea1554a_matches_fern_output
   registered_literals_francineo_easa_dxcomponents_fc03fd3c_matches_fern_output
@@ -663,6 +680,17 @@ inventory=(
   latere_apps_matches_fern_output
   mojaloop_connection_manager_matches_fern_output
   ballerina_paypal_payments_matches_fern_output
+  ballerina_microsoft_teams_matches_fern_output
+  gatcha_games_admin_matches_fern_output
+  konfig_redkik_matches_fern_output
+  tutur3u_platform_matches_fern_output
+  wso2_devportal_matches_fern_output
+  sundsvall_caremanagement_matches_fern_output
+  prl_harvester_matches_fern_output
+  billingo_python_matches_fern_output
+  veriworkly_matches_fern_output
+  sundsvall_billing_data_collector_matches_fern_output
+  apideck_file_storage_10_matches_fern_output
 )
 
 filter="test(=${inventory[0]})"

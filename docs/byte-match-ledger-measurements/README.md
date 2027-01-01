@@ -2922,3 +2922,121 @@ that is. Each was compared with its stored tree; no Fern ran for them.
 
 No remaining difference comes from one of the 29 causes: `detail` names each cause left and
 the task that owns it. Nine of the matching specs are goldens, corpus rows 7485 to 7493.
+
+## Comparison rules of the downloaded specs (2026-12-31)
+
+31 of the causes the downloaded-spec screen of 2026-12-28 found are places where crozier's
+output was already the wanted one and the pair's was not, and `crozier compare` did not say
+so. No generated output changed for any of them. Each has a row in
+[`causes.tsv`](causes.tsv) for every spec showing it, classified `catalogued-departure`, which
+names the recogniser and the golden or journey that holds it.
+
+29 widen a departure the catalog already held; its evidence note names the spec. One of those,
+`closed-empty-object-example-rule-imprecise`, narrows it: the rule had excused
+`request={}` for an open object. Two are new entries:
+
+- [`range-success-binary-response`](../departures/evidence/range-success-binary-response.md): a
+  file answered only under `2XX`, which the pair's method throws away. The screen's trial edit
+  matched the pair; crozier keeps streaming the file.
+- [`none-variant-snippet-name`](../departures/evidence/none-variant-snippet-name.md): a snippet
+  that imports a class the package does not define.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 65 comparisons of the 33 specs that show one of
+them: both enum modes, and `python-enums` alone for `d89d1fee8bb1`, whose only stored tree that
+is. Each was compared with its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 53 | 26 in both modes, and `d89d1fee8bb1` in `python-enums` |
+| `differs` | 12 | 6 in both modes |
+
+No remaining difference comes from one of the 31 causes: `detail` names each cause left and the
+task of the same plan that owns it. Eleven of the matching specs are goldens, corpus rows 7645 to
+7655.
+
+## Merged schemas of the downloaded specs (2026-12-31)
+
+The downloaded-spec screen of 2026-12-28 attributed 22 causes to how a component built with
+`allOf` gets its fields: which parent supplies a property, what a restated property becomes,
+and which descriptions carry over. crozier follows the pair on all 22. Each of the 27 rows of
+[`causes.tsv`](causes.tsv) (one per cause and spec) names the function that holds the rule and
+the test or golden that holds it. Three causes are known Fern bugs, matched for now
+([`docs/matching.md`](../matching.md)): `allof-union-branch-parent-lent-without-override`,
+`allof-inline-typed-mapped-oneof-lends-nothing` and `allof-inline-mapped-base-lends-nothing`.
+The other 19 are `fixed`.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 44 comparisons of the 22 specs that show one of
+them, each in both enum modes against its stored tree; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 22 | 11 |
+| `differs` | 22 | 11 |
+
+No remaining difference comes from one of the 22 causes: `detail` names each cause left and
+the task that owns it. A 23rd spec, `5031c30df4f7`, matches too since the worked call leaves
+out a `null` its component's example holds, and its two rows are re-taken.
+
+Seven of the matching specs are goldens, corpus rows 7605 to 7611. `d5dc51667d15` byte-matches
+and is not one: it is a 3GPP specification whose own text reserves all rights, which the
+repository that carries it cannot grant ([`docs/corpus-licensing.md`](../corpus-licensing.md)),
+so only its hash, its source and its two results are recorded here.
+`crates/crozier-e2e/tests/e2e/merged_schemas.yml` shows every cause in one document written
+for them; it compares clean with the pair's own output in both enum modes (two Fern
+generations of that document, 2026-12-31).
+
+## Property types of the downloaded specs (2026-12-31)
+
+The downloaded-spec screen of 2026-12-28 attributed 26 causes to what a property, a list
+item, a map value or a response is typed, and to when each is nullable or named. Two more
+came with specs other tasks compared: `inline-described-sole-ref-union-property`
+(`91686c623af0`) and `unrecognized-type-description-dropped` (`064bf83d832f`). crozier
+follows the pair on all 28, and each is `fixed`. Each of the 32 rows of
+[`causes.tsv`](causes.tsv) (one per cause and spec) names the function that holds the rule
+and the test that holds it.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 58 comparisons of the 29 specs that show one
+of them, each in both enum modes; no Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 34 | 17 |
+| `differs` | 22 | 11 |
+| `crozier-refuses` | 2 | 1 |
+
+No remaining difference comes from one of the 28 causes: `detail` names each cause left and
+the task that owns it. The refusal is `e5477342e0d2`, whose generated client repeats an
+argument name (`form-field-query-name-collision`, request-call-details).
+
+The description a required property of an unrecognized type loses is no departure. The
+document below writes one required, one optional and one nullable property of such a type:
+the pair documents the last two and not the first, as it does for a required property that
+names no type at all, a rule crozier already followed.
+
+Ten of the matching specs are goldens, corpus rows 7625 to 7634.
+`crates/crozier-e2e/tests/e2e/property_types.yml` shows every cause in one document written
+for them; it compares clean with the pair's own output in both enum modes (Fern generations
+of that document, 2026-12-31).
+
+**Two differences no downloaded spec shows (2026-12-31).** Following up a header measured for
+request-call-details, the pair was run on
+`crates/crozier-e2e/tests/e2e/spec_pool_echoed_streams.yml` (two Fern generations) and on an earlier
+draft of it (one). A `stream-condition` operation whose body and response are one component sends its
+content type under every security (`stream-condition-echo-content-type`), and the component an
+always-streamed operation takes and yields keeps its model (`streamed-echo-model-dropped`). crozier
+follows both, and the document compares clean in both enum modes.
+
+## Re-taken with every repair together (2026-12-31)
+
+The six sections above, from the typed request bodies on, each count what the comparisons read
+when that task finished, with the differences other tasks owned still in them. One tree now holds all
+six, and the 40 rows (20 specs, both enum modes) that still read `differs` were re-taken on it:
+every one is `match`. `comparisons.tsv` holds those results, and none of its rows reads `differs`.
+No Fern ran for them.
+
+**A rule that hid its reason (2026-12-31).** `read-only-request-example-field` excused an argument
+whose name is read-only on any schema, and so explained a list `id` that Waves (`09465bcdf6ce`) and
+hearthchain (`4fbb31b4d457`) take as an optional query parameter. crozier leaves that list out by
+the minimal-call ruling, so `minimal-worked-call-optional-parameter` now explains it, and the
+read-only rule asks the class the argument is passed to. The four rows were re-taken: each still
+reads `match`, with the same number of departures.

@@ -27,7 +27,7 @@ Four rules make the number honest; none of them a `grep` obeys.
   `default`, `enum`, `const`) are never descended into for the same reason.
 * **A missing source is a hard failure, not a silent skip.** A missing committed
   document would otherwise report as declaring nothing,
-  and 562 of the 593 registered sources live in `corpus-sources/` (a split
+  and 590 of the 621 registered sources live in `corpus-sources/` (a split
   `tools/surface-census/tests/surface_census_test.py` holds to the registry, so it cannot drift). Pass
   `--allow-missing` to downgrade that to a warning, or `--original-fixtures-only` to
   census only the original fixture directories on purpose.
@@ -2551,6 +2551,8 @@ CASES: dict[str, tuple[Case, ...]] = {
             block="prop_type_ref",
             selector="schema.properties>schema.additionalProperties=false&schema.properties",
         ),
+        Case("21", hole="H-undeclared-conjunction"),
+        Case("22", hole="H-undeclared-conjunction"),
         Case("9", block="prop_type_ref", selector="schema.properties>schema.oneOf", opens="prop_type_ref/oneOf"),
         Case("10", block="prop_type_ref", selector="schema.properties>schema.anyOf", opens="prop_type_ref/anyOf"),
         Case("11a", block="prop_type_ref/oneOf", selector="schema.properties>schema.oneOf:sole-non-null-member"),
@@ -2723,7 +2725,7 @@ PORT_PINS = (
         "CASES",
         "src/ir.rs::prop_type_ref",
         "that the ordered prop_type_ref case reading still covers the same gates, arms and fallthroughs",
-        "556497794cf88672",
+        "19ec75c4da24604d",
     ),
     PortPin(
         "CASES.ref_to_class",

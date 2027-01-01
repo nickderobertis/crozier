@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .content_id_settings_device import ContentIdSettingsDevice
+from .content_id_settings_folder import ContentIdSettingsFolder
+from .content_id_settings_snippet import ContentIdSettingsSnippet
+
+ContentIdSettings = typing.Union[ContentIdSettingsFolder, ContentIdSettingsSnippet, ContentIdSettingsDevice]

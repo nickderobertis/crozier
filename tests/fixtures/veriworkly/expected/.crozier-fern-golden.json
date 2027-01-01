@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "veriworkly",
+  "corpus_spec_ref": "be86aa4bec930d27bc6a309e02667993bc17579e",
+  "corpus_spec_url": "https://raw.githubusercontent.com/VeriWorkly/veriworkly/be86aa4bec930d27bc6a309e02667993bc17579e/apps/docs-platform/openapi.yaml"
+}

@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Freight desk
+  version: 1.0.0
+servers:
+  - url: https://freight.example.com
+paths:
+  /waybills:
+    post:
+      operationId: fileWaybill
+      security:
+        - {}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Waybill"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Waybill"
+components:
+  securitySchemes:
+    gate:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://freight.example.com/token
+          scopes: {}
+  schemas:
+    Waybill:
+      type: object
+      properties:
+        consignee:
+          type: string

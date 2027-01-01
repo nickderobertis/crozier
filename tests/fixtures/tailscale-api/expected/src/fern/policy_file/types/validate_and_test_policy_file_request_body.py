@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .validate_and_test_policy_file_request_body_zero_item import ValidateAndTestPolicyFileRequestBodyZeroItem
+
+ValidateAndTestPolicyFileRequestBody = typing.Union[typing.List[ValidateAndTestPolicyFileRequestBodyZeroItem], str]

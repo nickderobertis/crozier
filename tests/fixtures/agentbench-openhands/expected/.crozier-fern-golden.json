@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "agentbench-openhands",
+  "corpus_spec_ref": "32c94b711183aeddc012fc586198d0ae47e14de0",
+  "corpus_spec_url": "https://raw.githubusercontent.com/cxcscmu/General-AgentBench/32c94b711183aeddc012fc586198d0ae47e14de0/benchmarks/OpenHands/docs/openapi.json"
+}

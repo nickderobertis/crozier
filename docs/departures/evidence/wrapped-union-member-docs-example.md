@@ -50,3 +50,21 @@ member's value satisfies `SurveyEntry` and crozier keeps it. Where no
 alternative accepts the wrapped member and one accepts another's value,
 [`exclusive-union-example-member`](exclusive-union-example-member.md) takes that
 other member instead.
+
+## A member that is a plain string
+
+FlexMeasures' document, whose `VariableQuantityOpenAPI` maps `quantity_string` to the
+string component `Quantity` (sha256 prefix `ffa02b54`) shows the same empty argument:
+the stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) writes
+`VariableQuantityOpenApi_QuantityString(quantity_string=,)` in `reference.md`, which is
+not Python, and `VariableQuantityOpenApi_QuantityString(value="string")` in its own
+docstrings. The payload is dropped for any member the wrapper holds whole, not only for
+a union of references, so the rule reads the member's schema and accepts the docstring's
+spelling.
+
+The journey
+`comparison_rules::a_wrapped_scalar_member_is_explained_on_one_line_and_on_three` holds
+the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:ffa02b546ef3/wrapped-scalar-union-member-docs-example`.

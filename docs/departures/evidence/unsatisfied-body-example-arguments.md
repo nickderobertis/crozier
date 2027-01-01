@@ -184,3 +184,31 @@ The journeys in `crates/crozier-e2e/tests/e2e/worked_call_validity.rs` named
 `a_declared_union_example_two_alternatives_accept_leaves_out_what_separates_them`
 hold each through `crozier compare`, beside an unrelated difference that still
 mismatches. Their `sdk_env_` twins validate every documented call.
+
+## Alternatives inside an `allOf`, and the imports the arguments need
+
+UCLA Library's harvester API (sha256 prefix `9c9e2fdb`) composes `Institution` from an
+object and an `anyOf` of three alternatives requiring `email`, `phone` or `webContact`.
+The stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) works
+`Institution(name="name", description="description", location="location",
+website="website")`, which validation against the component refuses for holding none of
+the three; with `email` it is valid. The rule takes the names such an alternative
+demands for that model's constructor only.
+
+Two more trees show the same defect with an import the rule did not read. PandaDoc's
+`create_content_library_item_from_upload()` (`c5c97a55`) sends no form for a required
+form body, and the `data` crozier passes needs an import `ruff` wraps in parentheses.
+listmonk's analytics deletion (`b9bacc15`) requires a form whose one field is
+`before_date`, a date: the stored tree's call sends no field, and crozier's needs
+`import datetime`. Each import is accepted only where nothing but an added argument uses
+it.
+
+The journeys `comparison_rules::a_property_one_arm_demands_is_passed_to_its_own_model`,
+`comparison_rules::an_added_arguments_import_is_explained_over_several_lines` and
+`comparison_rules::an_added_dates_import_is_explained` hold the rule, each with a near
+miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:c5c97a55b982/unsatisfied-body-wrapped-import-unrecognised`,
+`output:9c9e2fdbd572/nested-anyof-arm-argument` and
+`output:b9bacc15711f/added-argument-datetime-import`.

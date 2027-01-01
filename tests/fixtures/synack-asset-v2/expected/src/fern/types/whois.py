@@ -1,0 +1,6 @@
+
+
+Whois = str
+"""
+Whois results.
+"""

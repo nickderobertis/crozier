@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .device_redistribution_collector_device import DeviceRedistributionCollectorDevice
+from .device_redistribution_collector_folder import DeviceRedistributionCollectorFolder
+from .device_redistribution_collector_snippet import DeviceRedistributionCollectorSnippet
+
+DeviceRedistributionCollector = typing.Union[
+    DeviceRedistributionCollectorFolder, DeviceRedistributionCollectorSnippet, DeviceRedistributionCollectorDevice
+]

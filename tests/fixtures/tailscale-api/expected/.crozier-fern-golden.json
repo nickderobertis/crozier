@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "tailscale-api",
+  "corpus_spec_ref": "c31bacc01e9aa181791f2c90d8ea8847230a911a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/jaxxstorm/tailscale-mcp/c31bacc01e9aa181791f2c90d8ea8847230a911a/tools/coverage/tailscale-v2-openapi.yaml"
+}

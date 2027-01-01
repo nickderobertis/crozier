@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .management_interface_device import ManagementInterfaceDevice
+from .management_interface_folder import ManagementInterfaceFolder
+from .management_interface_snippet import ManagementInterfaceSnippet
+
+ManagementInterface = typing.Union[ManagementInterfaceFolder, ManagementInterfaceSnippet, ManagementInterfaceDevice]

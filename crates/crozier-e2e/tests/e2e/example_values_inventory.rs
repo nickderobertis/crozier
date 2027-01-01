@@ -249,22 +249,25 @@ pub fn observed_rows(
             // A repaired list too long for one line, its one item or the first of
             // those `minItems` asks for (Immich's `asset_ids`): the region pairs
             // from its `name=[` opener, the line ahead of the value, with Fern's
-            // one line.
-            let wrapped = line >= 2
-                && mapped.get(line - 1).copied().flatten().is_none()
-                && crozier_lines[line - 2].trim_end().ends_with("=[")
-                && (value.finding.argument.ends_with("[0]")
-                    || crozier_lines
-                        .get(line)
-                        .is_some_and(|close| close.trim() == "],"));
-            let paired = if wrapped { line - 2 } else { line - 1 };
+            // one line. A second item repeating the first (gatcha-games' two
+            // `items`) pairs from that opener too.
+            let wrapped = wrapped_list_opener(&crozier_lines, line).filter(|opener| {
+                mapped.get(line - 1).copied().flatten().is_none()
+                    && (*opener + 2 < line
+                        || value.finding.argument.ends_with("[0]")
+                        || crozier_lines
+                            .get(line)
+                            .is_some_and(|close| close.trim() == "],"))
+            });
+            let paired = wrapped.unwrap_or(line - 1);
             // A value of an argument only crozier's call passes, because the
             // body's schema demands it (`unsatisfied-body-example-arguments`),
             // or of a field only crozier's model holds, because an empty one
             // sends a required query parameter as nothing
             // (`empty-object-query-example`), is no value of Fern's: every
             // line from that departure's to it is crozier's alone, below the
-            // line the departure opens on.
+            // line the departure opens on, or the departure opens on the value's
+            // own line (the harvester API's `email`).
             if mapped.get(paired).copied().flatten().is_none()
                 && departures.iter().any(|(file, departure_line, id)| {
                     file == rel
@@ -272,7 +275,7 @@ pub fn observed_rows(
                             id.as_str(),
                             "unsatisfied-body-example-arguments" | "empty-object-query-example"
                         )
-                        && *departure_line < line
+                        && *departure_line <= line
                         && (*departure_line + 1..=line)
                             .all(|at| mapped.get(at - 1).copied().flatten().is_none())
                 })
@@ -322,6 +325,18 @@ pub fn observed_rows(
                 ));
                 continue;
             };
+            // The same argument written last in its call, in a region that spans
+            // the call: it pairs with the `)` that ends Fern's shorter call, where
+            // Fern writes no value.
+            if fern_lines[fern_line].trim() == ")"
+                && departures.iter().any(|(file, departure_line, id)| {
+                    file == rel
+                        && (call_opener(&crozier_lines, line)..=line).contains(departure_line)
+                        && id == "unsatisfied-body-example-arguments"
+                })
+            {
+                continue;
+            }
             // A declared value its schema rejects, which crozier writes where
             // Fern writes its own valid construction (the apifox lab's empty
             // `bucket`), gives way to that construction: crozier's validated
@@ -423,7 +438,7 @@ pub fn observed_rows(
                 && !departures.iter().any(|(file, departure_line, id)| {
                     file == rel
                         && ((opened..=end).contains(departure_line)
-                            || wrapped && *departure_line == line - 1)
+                            || wrapped.is_some_and(|opener| *departure_line == opener + 1))
                         && (Mechanism::parse(id).is_some()
                             // A path parameter's scalar `anyOf` repaired to
                             // its declared example is that departure's (Supabase's
@@ -597,6 +612,26 @@ fn dropped_example(source: &Path, fern: &str, own: &str) -> Option<(String, Stri
                 )
             })
         })
+}
+
+/// The 1-based line opening the call whose argument is on the 1-based `line`:
+/// the nearest line above it indented less. `line` itself where none is.
+fn call_opener(lines: &[&str], line: usize) -> usize {
+    let indent = |text: &str| text.len() - text.trim_start().len();
+    let own = indent(lines[line - 1]);
+    (0..line - 1)
+        .rev()
+        .find(|&at| !lines[at].trim().is_empty() && indent(lines[at]) < own)
+        .map_or(line, |at| at + 1)
+}
+
+/// The index of the `name=[` opener of the wrapped list whose item is on the
+/// 1-based `line`, where that item is the list's first or repeats every item
+/// above it.
+fn wrapped_list_opener(lines: &[&str], line: usize) -> Option<usize> {
+    let item = *lines.get(line.checked_sub(1)?)?;
+    let opener = (0..line - 1).rev().find(|&at| lines[at] != item)?;
+    lines[opener].trim_end().ends_with("=[").then_some(opener)
 }
 
 /// The 1-based line at or above `line` where the lists `line` opens inside
@@ -902,6 +937,31 @@ fn a_dropped_example_is_inventoried_only_as_the_document_proves_it() {
     }
 }
 
+/// A repeated item of a wrapped list pairs from the list's opener; one below a
+/// different item, or in no list of an argument, does not. An argument belongs to
+/// the call opening above it.
+#[test]
+fn a_value_finds_the_list_and_the_call_that_open_above_it() {
+    let lines = [
+        "client.create(",
+        "    items=[",
+        "        \"a\",",
+        "        \"a\",",
+        "        \"b\",",
+        "    ],",
+        ")",
+    ];
+    assert_eq!(wrapped_list_opener(&lines, 3), Some(1));
+    assert_eq!(wrapped_list_opener(&lines, 4), Some(1));
+    assert_eq!(wrapped_list_opener(&lines, 5), None);
+    assert_eq!(wrapped_list_opener(&lines, 2), None);
+    assert_eq!(wrapped_list_opener(&lines, 1), None);
+    assert_eq!(wrapped_list_opener(&lines, 9), None);
+    assert_eq!(call_opener(&lines, 2), 1);
+    assert_eq!(call_opener(&lines, 4), 2);
+    assert_eq!(call_opener(&lines, 1), 1);
+}
+
 #[test]
 fn the_inventory_format_refuses_broken_rows() {
     let row = "g\tREADME.md\t3\tid\t\"id\"\tformat=uuid\tschema-rejected-name-example\trepaired";
@@ -1047,6 +1107,7 @@ sdk_env_full_schema!("example_values_inventory.rs";
     "it generates no SDK (a refusal, another command or a repository tool), so it documents no worked call":
     the_inventory_holds_to_its_format_and_names_only_compared_goldens,
     a_dropped_example_is_inventoried_only_as_the_document_proves_it,
+    a_value_finds_the_list_and_the_call_that_open_above_it,
     the_inventory_format_refuses_broken_rows,
     the_merge_replaces_recorded_goldens_and_keeps_every_other,
     the_documented_inventory_format_is_the_loaders,

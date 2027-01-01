@@ -75,3 +75,20 @@ whose `required: false` JSON body is a bare `{type: object}`. Its unit test is
 `unrequired_typeless_object_body_optional_admits_only_the_optional_request`;
 the end-to-end journey is
 `gap_ledger_departures_c2::an_unrequired_typeless_object_body_stays_optional_as_a_catalogued_departure`.
+
+## A signature the longer annotation wraps
+
+Konfig's copy of Redkik's user API (sha256 prefix `4ee2137b`) gives `POST
+/api/v2/user/oauth/auth/login` a `required: false` body that is a bare `type: object`.
+The stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) requires
+`request`, in a signature that fits on one line; crozier's optional annotation wraps it.
+The document says the body may be left out, so the reason is the one above. The rule
+joins crozier's wrapped signature and accepts it only where every other parameter is
+Fern's.
+
+The journey
+`comparison_rules::an_optional_bare_object_body_is_explained_where_its_type_wraps` holds
+the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:4ee2137b6829/bare-inline-object-body-required`.

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "myprojointapi",
+  "corpus_spec_ref": "79c755f1a82eebd739b47e4e4a6486a2306c1ac0",
+  "corpus_spec_url": "https://raw.githubusercontent.com/PavelShevchenko1/myprojointapi/79c755f1a82eebd739b47e4e4a6486a2306c1ac0/public/swagger.json"
+}

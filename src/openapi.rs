@@ -1902,6 +1902,8 @@ pub(crate) enum StandIn {
     Sequence,
     /// An explicit `null`.
     Null,
+    /// A string, read as the `type` it names.
+    TypeName,
     /// The string `components.schemas` holds under its own `$ref`, naming
     /// another document's whole map (`../openflow.openapi.yaml#/components/schemas`
     /// in Windmill's document). [`crate::refs::resolve`] replaces the entry with
@@ -3491,6 +3493,7 @@ impl<'de> serde::de::Visitor<'de> for MaybeSchemaVisitor {
     fn visit_str<E>(self, v: &str) -> std::result::Result<Self::Value, E> {
         Ok(MaybeSchema(Schema {
             ty: Some(TypeField::Single(v.to_string())),
+            stand_in: Some(StandIn::TypeName),
             ..Schema::default()
         }))
     }
@@ -3785,6 +3788,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_inline_declared_type_names(&mut doc);
     normalize_schema_pointer_refs(&mut doc);
     normalize_empty_compositions(&mut doc);
+    normalize_sole_free_form_all_of(&mut doc);
     normalize_single_scalar_all_of(&mut doc);
     normalize_scalar_with_properties(&mut doc);
     normalize_lone_one_of_object(&mut doc);
@@ -3793,6 +3797,7 @@ pub fn load(path: &Path) -> Result<OpenApi> {
     normalize_sibling_one_of_constraints(&mut doc);
     normalize_array_length_alternatives(&mut doc);
     normalize_any_of_all_of_members(&mut doc);
+    normalize_mapped_all_of_members(&mut doc);
     normalize_boolean_property_objects(&mut doc);
     normalize_unresolvable_schema_refs(&mut doc);
     normalize_unresolved_schema_pointers(&mut doc);
@@ -4488,20 +4493,105 @@ fn normalize_any_of_all_of_members(doc: &mut OpenApi) {
     });
 }
 
+/// Empty each `type: object` member an `allOf` writes inline beside another
+/// member when its `discriminator` maps a value. Fern reads such a member as a
+/// tagged union, with or without a `oneOf`, and a tagged union lends the
+/// composition nothing: xyz-hub's `FeatureCollection` loses the `features` its
+/// member declares and requires, and automl's `RequestIdentity` every field of the
+/// `User` its member's `oneOf` offers. Both are known Fern bugs, matched for now
+/// (docs/matching.md, "Mapped `allOf` members"). A `oneOf` stays on the member,
+/// because its alternatives still lose the tag to it. A member writing no `type`
+/// lends its branches though it is mapped, as `Pet` does in the `c2495454`
+/// comparison.
+/// Driven by `merged_schemas::an_inline_member_with_a_mapped_discriminator_lends_nothing`.
+fn normalize_mapped_all_of_members(doc: &mut OpenApi) {
+    fn mapped_member(member: &Schema) -> bool {
+        member.reference.is_none()
+            && member.ty.as_ref().and_then(TypeField::primary) == Some("object")
+            && member
+                .discriminator
+                .as_ref()
+                .is_some_and(|discriminator| !discriminator.mapping.is_empty())
+    }
+    for_each_root_schema(doc, &mut |schema| {
+        for_each_schema_in(schema, &mut |node| {
+            let Some(members) = node.all_of.as_mut().filter(|members| members.len() > 1) else {
+                return;
+            };
+            for member in members.iter_mut().filter(|member| mapped_member(member)) {
+                let one_of = member.one_of.take();
+                *member = Schema {
+                    ty: Some(TypeField::Single("object".to_string())),
+                    discriminator: member.discriminator.take().filter(|_| one_of.is_some()),
+                    one_of,
+                    ..Schema::default()
+                };
+            }
+        });
+    });
+}
+
 /// Read an object one of whose `properties` is a bare boolean as Fern's unknown
 /// type. Fern's importer (measured at CLI 5.163.1) cannot convert such an
 /// object, and the node it stands in is `typing.Any`: Webflow's field
 /// `validations.additionalProperties` offers `oneOf: [string, number, boolean,
 /// integer, {type: object, properties: {additionalProperties: true}}]`, and the
 /// golden alias is `typing.Union[str, float, bool, int, typing.Any]`.
+///
+/// A bare string there makes the object unknown too: Elasa's
+/// `featurePoiPropertiesRoute` nests a whole schema inside `properties`, so its
+/// `type` property is the string `object`, and the certified pair declares
+/// `FeaturePoiPropertiesRoute = typing.Any` under the description. A `type` list
+/// of several types is read first, and none of the properties with it: CNAB's
+/// `Definition` (`type: [object, boolean]` over `default: true`) is
+/// `Union[Dict[str, Any], bool]`, its description lost with them where a property
+/// of several types keeps its own. A property whose own object cannot be read is a
+/// required one, whatever its holder requires: the pair declares `outline:
+/// typing.Any`, undocumented and with no default. Driven by
+/// `property_types::a_schema_naming_no_type_is_unknown`.
 fn normalize_boolean_property_objects(doc: &mut OpenApi) {
+    fn unreadable(schema: &Schema) -> bool {
+        schema.properties.values().any(|property| {
+            matches!(
+                property.stand_in,
+                Some(StandIn::Boolean | StandIn::TypeName)
+            )
+        })
+    }
+    fn several_types(schema: &Schema) -> bool {
+        matches!(
+            &schema.ty,
+            Some(TypeField::Multiple(types))
+                if types.iter().filter(|ty| *ty != "null").count() > 1
+        )
+    }
+    for schema in doc.components.schemas.values_mut() {
+        if unreadable(schema) && several_types(schema) {
+            schema.description = None;
+        }
+    }
     for_each_root_schema(doc, &mut |schema| {
         for_each_schema_in(schema, &mut |node| {
-            if node
+            let unread: Vec<String> = node
                 .properties
-                .values()
-                .any(|property| property.stand_in == Some(StandIn::Boolean))
-            {
+                .iter()
+                .filter(|(name, property)| {
+                    unreadable(property)
+                        && !several_types(property)
+                        && !node.required.contains(*name)
+                })
+                .map(|(name, _)| name.clone())
+                .collect();
+            for name in unread {
+                node.required.push(name);
+            }
+            if !unreadable(node) {
+                return;
+            }
+            if several_types(node) {
+                node.properties = SchemaProperties::default();
+                node.required = RequiredNames::default();
+            } else {
                 let declared = node.clone();
                 *node = Schema {
                     description: node.description.take(),
@@ -5043,29 +5133,92 @@ fn normalize_float_type(doc: &mut OpenApi) {
     });
 }
 
-/// Read a schema that declares no `type` but `format: string` as the string it
-/// names: HL7 NZ's `_elements` query parameter is `{type: array, format:
-/// string, items: {format: string}}`, and the certified pair types its items
-/// `str` where an untyped schema would be unknown.
+/// Read an array parameter's element that declares no `type` but `format: string`
+/// as the string it names: HL7 NZ's `_elements` query parameter is `{type: array,
+/// format: string, items: {format: string}}`, and the certified pair types its
+/// items `str` where an untyped schema would be unknown. A property stays
+/// unknown, and so does its element: Opal's required `Event.actor_name` is
+/// `typing.Any` to the pair. Driven by
+/// `property_types::a_schema_naming_no_type_is_unknown`.
 fn normalize_format_only_string(doc: &mut OpenApi) {
-    for_each_root_schema(doc, &mut |schema| {
-        for_each_schema_in(schema, &mut |node| {
-            if node.ty.is_none()
-                && node.format.as_deref() == Some("string")
-                && node.reference.is_none()
-                && node.one_of.is_none()
-                && node.any_of.is_none()
-                && node.all_of.is_none()
-                && node.enum_values.is_none()
-                && node.const_value.is_none()
-                && node.properties.is_empty()
-                && node.additional_properties.is_none()
-                && node.items.is_none()
-            {
-                node.ty = Some(TypeField::Single("string".to_string()));
-            }
+    fn read_element(parameter: &mut Parameter) {
+        let Some(items) = parameter
+            .schema
+            .as_mut()
+            .and_then(|schema| schema.items.as_deref_mut())
+        else {
+            return;
+        };
+        if items.ty.is_none()
+            && items.format.as_deref() == Some("string")
+            && items.reference.is_none()
+            && items.one_of.is_none()
+            && items.any_of.is_none()
+            && items.all_of.is_none()
+            && items.enum_values.is_none()
+            && items.const_value.is_none()
+            && items.properties.is_empty()
+            && items.additional_properties.is_none()
+            && items.items.is_none()
+        {
+            items.ty = Some(TypeField::Single("string".to_string()));
+        }
+    }
+    doc.components
+        .parameters
+        .values_mut()
+        .for_each(read_element);
+    for item in doc.paths.values_mut() {
+        item.parameters.iter_mut().for_each(read_element);
+        for operation in item
+            .operation_slots()
+            .into_iter()
+            .filter_map(Option::as_mut)
+        {
+            operation.parameters.iter_mut().for_each(read_element);
+        }
+    }
+}
+
+/// Read a component that is the `allOf` of one inline object declaring no
+/// properties as that free-form object, documented by it alone: kanidm's
+/// `ScimEntryPostGeneric` is `allOf: [{type: object, description}]`, and the
+/// certified pair declares it `Dict[str, Any]` and takes it whole as `request`.
+/// Driven by `merged_schemas::a_sole_inline_element_is_the_type_it_documents`.
+fn normalize_sole_free_form_all_of(doc: &mut OpenApi) {
+    for schema in doc.components.schemas.values_mut() {
+        let free_form = sole_plain_all_of_member(schema).filter(|member| {
+            member.ty.as_ref().and_then(TypeField::primary) == Some("object")
+                && !member.properties.declared()
+                && matches!(
+                    member.additional_properties,
+                    None | Some(AdditionalProperties::Bool(false))
+                )
         });
-    });
+        if let Some(member) = free_form.cloned() {
+            *schema = member;
+        }
+    }
+}
+
+/// The one inline member of an `allOf` beside which `node` writes nothing but a
+/// `description` and a `title`, where that member has no properties and no
+/// composition of its own.
+fn sole_plain_all_of_member(node: &Schema) -> Option<&Schema> {
+    let [member] = node.all_of.as_deref()? else {
+        return None;
+    };
+    let mut rest = node.clone();
+    rest.all_of = None;
+    rest.description = None;
+    rest.title = None;
+    (rest == Schema::default()
+        && member.reference.is_none()
+        && member.properties.is_empty()
+        && member.all_of.is_none()
+        && member.one_of.is_none()
+        && member.any_of.is_none())
+    .then_some(member)
 }
 
 /// Read a schema that is nothing but an `allOf` of one inline scalar member
@@ -5074,32 +5227,50 @@ fn normalize_format_only_string(doc: &mut OpenApi) {
 /// and title kept over the member's: the certified pair types it `float`, where
 /// the `allOf` would otherwise lower to an empty model
 /// (`docs/fern-measurements/handed-off/document-acceptance/crozier-refuses-boolean-schema/`).
+///
+/// A member that is an enum documents the type alone, whatever is written beside
+/// the `allOf`, so a described property keeps its `allOf`: ShipEngine's
+/// `image_content_type` is documented by its own description on the field and by
+/// the member's on the enum it hoists. Driven by
+/// `merged_schemas::a_sole_inline_element_is_the_type_it_documents`.
 fn normalize_single_scalar_all_of(doc: &mut OpenApi) {
-    for_each_root_schema(doc, &mut |schema| {
-        for_each_schema_in(schema, &mut |node| {
-            let Some([member]) = node.all_of.as_deref() else {
-                return;
-            };
-            let scalar = member.reference.is_none()
-                && member.properties.is_empty()
-                && member.all_of.is_none()
-                && member.one_of.is_none()
-                && member.any_of.is_none()
-                && matches!(
-                    member.ty.as_ref().and_then(TypeField::primary),
-                    Some("string" | "number" | "integer" | "boolean")
-                );
-            let mut rest = node.clone();
-            rest.all_of = None;
-            rest.description = None;
-            rest.title = None;
-            if !scalar || rest != Schema::default() {
-                return;
-            }
-            let mut collapsed = member.clone();
+    fn described_enum(node: &Schema) -> bool {
+        node.description.is_some()
+            && sole_plain_all_of_member(node).is_some_and(|member| member.enum_values.is_some())
+    }
+    fn collapse(node: &mut Schema) {
+        let Some(member) = sole_plain_all_of_member(node).filter(|member| {
+            matches!(
+                member.ty.as_ref().and_then(TypeField::primary),
+                Some("string" | "number" | "integer" | "boolean")
+            )
+        }) else {
+            return;
+        };
+        let mut collapsed = member.clone();
+        if collapsed.enum_values.is_none() {
             collapsed.description = node.description.take().or(collapsed.description);
-            collapsed.title = node.title.take().or(collapsed.title);
-            *node = collapsed;
+        }
+        collapsed.title = node.title.take().or(collapsed.title);
+        *node = collapsed;
+    }
+    for_each_root_schema(doc, &mut |schema| {
+        collapse(schema);
+        for_each_schema_in(schema, &mut |node| {
+            for property in node.properties.values_mut() {
+                if !described_enum(property) {
+                    collapse(property);
+                }
+            }
+            if let Some(items) = &mut node.items {
+                collapse(items);
+            }
+            if let Some(AdditionalProperties::Schema(value)) = &mut node.additional_properties {
+                collapse(value);
+            }
+            for members in [&mut node.one_of, &mut node.any_of, &mut node.all_of] {
+                members.iter_mut().flatten().for_each(collapse);
+            }
         });
     });
 }
@@ -5133,7 +5304,9 @@ fn normalize_scalar_with_properties(doc: &mut OpenApi) {
 /// of the method posting it and declares no model. One that some `oneOf` or
 /// `anyOf` offers keeps its composition, which leaves that union undiscriminated:
 /// OpenAI's `AssistantStreamEvent` offers `ThreadStreamEvent`, a `oneOf` of one
-/// tagged object.
+/// tagged object. The object documents itself: a description beside the `oneOf` is
+/// lost, as kanidm's `AppLink` has no docstring in the certified pair. Driven by
+/// `property_types::a_lone_object_drops_the_description_beside_it`.
 fn normalize_lone_one_of_object(doc: &mut OpenApi) {
     let mut offered = std::collections::HashSet::new();
     for_each_root_schema(doc, &mut |schema| {
@@ -5165,9 +5338,7 @@ fn normalize_lone_one_of_object(doc: &mut OpenApi) {
         if !object || rest != Schema::default() || offered.contains(name) {
             continue;
         }
-        let mut collapsed = member.clone();
-        collapsed.description = collapsed.description.or(schema.description.take());
-        *schema = collapsed;
+        *schema = member.clone();
     }
 }
 
@@ -5838,9 +6009,12 @@ fn normalize_nullable_schema_refs(doc: &mut OpenApi) {
         // A component that is only `type: "null"` is nullable too: a `$ref` to
         // marimo-plugins' `marimo-chatbot.cancel_prompt.output` answers
         // `typing.Optional[MarimoChatbotCancelPromptOutput]`.
+        // One that is itself a `$ref` is what the end of that chain is, whatever
+        // `nullable` it writes beside it.
         .filter(|(_, schema)| {
-            schema.nullable_at_references()
-                || matches!(&schema.ty, Some(TypeField::Single(ty)) if ty == "null")
+            schema.reference.is_none()
+                && (schema.nullable_at_references()
+                    || matches!(&schema.ty, Some(TypeField::Single(ty)) if ty == "null"))
         })
         .map(|(name, _)| name.clone())
         .collect();
@@ -5986,11 +6160,22 @@ fn normalize_unresolvable_schema_refs(doc: &mut OpenApi) {
         doc.components.schemas.keys().cloned().collect();
     for_each_root_schema(doc, &mut |schema| {
         for_each_schema_in(schema, &mut |node| {
-            let unresolvable = node
+            // A fragment with no slash after its `#` is no pointer, so it names
+            // nothing even where its last segment is a component: readeck's
+            // `allOf: [$ref '#components/schemas/baseImport']` contributes no
+            // field in the certified pair. Driven by
+            // `property_types::a_schema_naming_no_type_is_unknown`.
+            let slashless = node
                 .reference
                 .as_deref()
-                .and_then(referenced_component_schema)
-                .is_some_and(|name| !declared.contains(name));
+                .and_then(|reference| reference.strip_prefix('#'))
+                .is_some_and(|pointer| !pointer.is_empty() && !pointer.starts_with('/'));
+            let unresolvable = slashless
+                || node
+                    .reference
+                    .as_deref()
+                    .and_then(referenced_component_schema)
+                    .is_some_and(|name| !declared.contains(name));
             if unresolvable {
                 // A pointer with a tail names nothing whole either: the EASA D-X
                 // interfaces document points at `DigitalInterfacesMessages/

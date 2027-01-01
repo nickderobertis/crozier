@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "epilot-blueprint-manifest",
+  "corpus_spec_ref": "c829a7f25426de43b81e17d530a42354364607f2",
+  "corpus_spec_url": "https://raw.githubusercontent.com/epilot-dev/sdk-js/c829a7f25426de43b81e17d530a42354364607f2/clients/blueprint-manifest-client/src/openapi.json"
+}

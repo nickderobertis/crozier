@@ -102,7 +102,7 @@ hearthchain's `Transaction` body (`4fbb31b4d457`) requires `proofs`, a list of
 properties crozier passes (`allof-required-body-argument`). In its client
 docstrings the pair writes `proofs=["proofs"],` on one line; crozier's valid
 128-character value wraps over three lines, followed by those two arguments.
-`rejected_examples::wrapped_single_item_region` pairs the wrapped list with
+`rejected_examples::wrapped_repeated_item_region` pairs the wrapped list with
 Fern's one line where the line before is the one the alignment pairs and the
 line after is no deeper than the list on either side, so the next argument is
 left to its own rule.
@@ -136,3 +136,18 @@ enum modes) explains each by this departure:
 | `output:4fbb31b4d457/wrapped-docstring-call-departure-unrecognised` | hearthchain/node-jvm (`4fbb31b4d457`) | a repaired `proofs` item in a docstring call that Ruff wraps over three lines |
 | `output:e38935942578/renamed-path-param-declared-example-dropped` | openmeter's cloud API (`e38935942578`) | a path parameter renamed `id_path_param`, passed its declared ULID where the pair passes the placeholder `"idPathParam"` |
 | `output:ec733eac0c7c/renamed-path-param-declared-example-dropped` | openmeter's API (`ec733eac0c7c`) | the same |
+
+## Two calls that end alike
+
+A game's administration API (sha256 prefix `2fe49c51`) has two operations of one client
+taking the same pool, whose `items` are UUIDs. The stored tree (the certified pair, Fern
+CLI 5.216.0 / fern-python-sdk 5.42.0) works `items=["items", "items"]` in both, which
+the `uuid` format refuses, and crozier repairs both, over several lines. The rule paired
+the second repaired list with Fern's first line again. It now skips a Fern line already
+paired.
+
+The journey `comparison_rules::two_calls_ending_alike_each_keep_their_repaired_list`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:2fe49c51ba80/repeated-wrapped-name-example-overlaps`.

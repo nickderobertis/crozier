@@ -136,6 +136,22 @@ parsed {'name': 'Banner', 'type': 'FormFragment'} -> Fragment_FormFragment {'nam
 
 `spec_pool_unions_inheritance::sdk_env_a_self_aliased_variant_parses_its_declared_payload`
 runs the first payload through crozier's wrapper on an authored document of this
-shape. The pair closes the module with one `update_forward_refs` call naming the
-alias and the union, a spelling the rule does not explain yet, so the document
-still differs there.
+shape.
+
+## Forward references on one line
+
+The pair closes the module with `update_forward_refs` calls, which `ruff` leaves on one
+line where the names are short: `BaseChildReference_Material` (sha256 prefix `50e242e0`)
+and the `Fragment` wrappers of `3e1fa612`. The defect is the same. Over the stored tree
+(the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0),
+`BaseChildReference_Material.model_validate({"commodityType": "Material"})` raises a
+ValidationError on the missing `value`; over crozier's it parses (pydantic 2.14). The
+rule writes each call as its width lays it out.
+
+The journey
+`comparison_rules::a_self_aliased_variants_forward_references_are_explained_on_one_line`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds these
+gaps as `output:50e242e09620/self-aliased-variant-forward-refs-one-line` and
+`output:3e1fa612fe81/self-aliased-variant-forward-refs-one-line`.

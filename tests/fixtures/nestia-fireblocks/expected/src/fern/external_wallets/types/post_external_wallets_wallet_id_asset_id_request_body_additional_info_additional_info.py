@@ -1,0 +1,19 @@
+
+
+import typing
+
+from .post_external_wallets_wallet_id_asset_id_request_body_additional_info_additional_info_aba_account_number import (
+    PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfoAdditionalInfoAbaAccountNumber,
+)
+from .post_external_wallets_wallet_id_asset_id_request_body_additional_info_additional_info_iban import (
+    PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfoAdditionalInfoIban,
+)
+from .post_external_wallets_wallet_id_asset_id_request_body_additional_info_additional_info_spei_clabe import (
+    PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfoAdditionalInfoSpeiClabe,
+)
+
+PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfoAdditionalInfo = typing.Union[
+    PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfoAdditionalInfoIban,
+    PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfoAdditionalInfoAbaAccountNumber,
+    PostExternalWalletsWalletIdAssetIdRequestBodyAdditionalInfoAdditionalInfoSpeiClabe,
+]

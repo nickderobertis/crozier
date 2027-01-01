@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "sundsvall-caremanagement",
+  "corpus_spec_ref": "945dbc37f3e09256780be32c6dcc9f3685bb5bd9",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Sundsvallskommun/api-service-caremanagement/945dbc37f3e09256780be32c6dcc9f3685bb5bd9/src/integration-test/resources/api/openapi.yaml"
+}

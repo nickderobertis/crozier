@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "cnab-bundle-api",
+  "corpus_spec_ref": "523a369255adc49c56d4cb0cfbb576f55f1f781a",
+  "corpus_spec_url": "https://raw.githubusercontent.com/api-evangelist/application-research/523a369255adc49c56d4cb0cfbb576f55f1f781a/openapi/_original/cloud-native-application-bundle-openapi.yml"
+}

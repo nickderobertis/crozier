@@ -1,0 +1,11 @@
+
+
+import typing
+
+from .device_context_segment_association_device import DeviceContextSegmentAssociationDevice
+from .device_context_segment_association_folder import DeviceContextSegmentAssociationFolder
+from .device_context_segment_association_snippet import DeviceContextSegmentAssociationSnippet
+
+DeviceContextSegmentAssociation = typing.Union[
+    DeviceContextSegmentAssociationFolder, DeviceContextSegmentAssociationSnippet, DeviceContextSegmentAssociationDevice
+]

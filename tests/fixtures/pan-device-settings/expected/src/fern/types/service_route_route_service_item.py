@@ -1,0 +1,8 @@
+
+
+import typing
+
+from .service_route_route_service_item_source import ServiceRouteRouteServiceItemSource
+from .service_route_route_service_item_source_v6 import ServiceRouteRouteServiceItemSourceV6
+
+ServiceRouteRouteServiceItem = typing.Union[ServiceRouteRouteServiceItemSource, ServiceRouteRouteServiceItemSourceV6]

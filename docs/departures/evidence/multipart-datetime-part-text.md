@@ -47,3 +47,18 @@ both majors: the date-time parts read `2024-01-02T03:04:05Z`, `stampedAt` stays
 the JSON string its encoding declares, and the object part stays JSON
 (`sdk_env_multipart_datetime_parts_send_unquoted_text` in
 `crates/crozier-e2e/tests/e2e/sdk_runtime.rs`, run by `just test-sdk-env`).
+
+## A module that mentions `json` elsewhere
+
+Clockify's document (sha256 prefix `a8d0c69a`) has a multipart `date` part in a client
+whose strings and docstrings also mention `application/json`. The stored tree (the
+certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) imports `json` for the date
+part alone; crozier's module calls nothing of it and does not import it. The rule
+counted any line holding the word as a use. It now counts uses of the module (`json.`).
+
+The journey
+`comparison_rules::an_unused_json_import_is_explained_beside_a_mention_of_json` holds
+the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:a8d0c69a70d2/multipart-datetime-unused-json-docstring-mention`.

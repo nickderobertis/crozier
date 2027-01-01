@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "directus-field-actions",
+  "corpus_spec_ref": "3aac9dd438d967ae828cede402092bce1a31b183",
+  "corpus_spec_url": "https://raw.githubusercontent.com/utomic-media/directus-extension-field-actions/3aac9dd438d967ae828cede402092bce1a31b183/directus-config/specs/openapi.json"
+}

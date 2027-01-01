@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "xyz-hub",
+  "corpus_spec_ref": "1f4c6f2c4a7220201cd9cc0c069254059ea4adda",
+  "corpus_spec_url": "https://raw.githubusercontent.com/heremaps/xyz-hub/1f4c6f2c4a7220201cd9cc0c069254059ea4adda/xyz-hub-service/src/main/resources/openapi.yaml"
+}

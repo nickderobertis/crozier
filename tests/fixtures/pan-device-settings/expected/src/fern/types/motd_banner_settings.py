@@ -1,0 +1,9 @@
+
+
+import typing
+
+from .motd_banner_settings_device import MotdBannerSettingsDevice
+from .motd_banner_settings_folder import MotdBannerSettingsFolder
+from .motd_banner_settings_snippet import MotdBannerSettingsSnippet
+
+MotdBannerSettings = typing.Union[MotdBannerSettingsFolder, MotdBannerSettingsSnippet, MotdBannerSettingsDevice]

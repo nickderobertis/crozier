@@ -95,7 +95,6 @@ pub(super) fn unrequired_typeless_object_body_optional(
     fern: &str,
     crozier: &str,
 ) -> bool {
-    const BODY: &str = "typing.Dict[str, typing.Any]";
     let Some(source) = pair.context.source_document.as_ref() else {
         return false;
     };
@@ -107,23 +106,32 @@ pub(super) fn unrequired_typeless_object_body_optional(
     theirs.name == "request"
         && ours.name == "request"
         && theirs.head == ours.head
-        && theirs.ty == BODY
-        && ours.ty == format!("typing.Optional[{BODY}]")
+        && theirs.ty == BARE_OBJECT
+        && ours.ty == format!("typing.Optional[{BARE_OBJECT}]")
         && (if signature {
             theirs.tail == ","
         } else {
             theirs.tail == ours.tail
         })
-        && source_operations(source).any(|(operation, _)| {
-            operation.request_body.as_ref().is_some_and(|body| {
-                body.required == Some(false)
-                    && body
-                        .content
-                        .get("application/json")
-                        .and_then(|media| media.schema.as_ref())
-                        .is_some_and(bare_object)
-            })
+        && declares_optional_bare_object_body(source)
+}
+
+/// The type both sides give a bare `{type: object}`.
+pub(super) const BARE_OBJECT: &str = "typing.Dict[str, typing.Any]";
+
+/// Whether an operation's `required: false` JSON body is a bare
+/// `{type: object}`.
+pub(super) fn declares_optional_bare_object_body(source: &OpenApi) -> bool {
+    source_operations(source).any(|(operation, _)| {
+        operation.request_body.as_ref().is_some_and(|body| {
+            body.required == Some(false)
+                && body
+                    .content
+                    .get("application/json")
+                    .and_then(|media| media.schema.as_ref())
+                    .is_some_and(bare_object)
         })
+    })
 }
 
 /// `{type: object}` and nothing else that shapes it.

@@ -1,0 +1,30 @@
+
+
+import typing
+
+from ..core import enum
+
+T_Result = typing.TypeVar("T_Result")
+
+
+class SnapshotStatus(enum.StrEnum):
+    OK = "ok"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    EMPTY = "empty"
+
+    def visit(
+        self,
+        ok: typing.Callable[[], T_Result],
+        partial: typing.Callable[[], T_Result],
+        failed: typing.Callable[[], T_Result],
+        empty: typing.Callable[[], T_Result],
+    ) -> T_Result:
+        if self is SnapshotStatus.OK:
+            return ok()
+        if self is SnapshotStatus.PARTIAL:
+            return partial()
+        if self is SnapshotStatus.FAILED:
+            return failed()
+        if self is SnapshotStatus.EMPTY:
+            return empty()

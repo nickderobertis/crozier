@@ -2550,12 +2550,90 @@ alias, an `anyOf` of `pattern`-only branches constrains a scalar `allOf` to its
   `TransferTransaction`'s is `HearthOrAssetId`; so every non-transfer
   transaction fails to parse. Correcting it would need a departure that
   removes or relaxes fields across a model and every worked example naming
-  them, so crozier matches it.
+  them, so crozier matches it. Where no branch restates its parent, the model
+  loses the parent's fields altogether: automl's `EvaluationSlice` composes three
+  evaluations extending `TabularEvaluation` and has none of its `id`,
+  `performance` and `create_time`. Reading still keeps them, through
+  `extra="allow"`, and adding them back would change the model's constructor and
+  every example of it, so crozier matches that too.
+- **Mapped `allOf` members (a known Fern bug crozier matches).** An `allOf`
+  member written inline with `type: object` and a `discriminator` that has a
+  `mapping` lends the composition nothing, whether it holds a `oneOf` (automl's
+  `RequestIdentity` loses every field of its `User`) or properties of its own
+  (xyz-hub's `FeatureCollection` loses the `features` it requires, and its
+  method the argument). Reading keeps the data through `extra="allow"`;
+  correcting it would change the models, the union variants holding them and the
+  method signatures together, so crozier matches it. A member that is the whole
+  `allOf`, or that writes no `type`, lends as usual.
+
+**Merged `allOf` components, as measured.** Measured on the downloaded specs and
+on one document written for every shape, and pinned by
+`crates/crozier-e2e/tests/e2e/merged_schemas.rs`, whose tests name each cause:
+
+- *Which parent supplies a property.* A referenced `oneOf` or `anyOf` lends every
+  branch's properties, inline object branches included, unless its
+  `discriminator` maps something, and never the properties written beside it.
+  Where branches spell one property differently the last is the field, and what
+  an earlier one hoists stays exported. A tagged union's variant declares a
+  property once, as the nearest declaration has it. Parents inlined for a
+  conflict come in the order of the first own field they conflict with, and each
+  inlined parent's own fields come before its ancestors'. Beside a `$ref`, an
+  inline member's nested `allOf` gives only its inline schemas, as written.
+- *What a restated property becomes.* Restating a parent's required `[X, 'null']`
+  as `X`, or as a union of `X` and `null`, is no override, nor is `type: null`
+  over a union that admits null. A 3.0 `nullable: true` is overridden. A branch
+  that writes only an `enum` leaves an own property its type.
+- *What an annotated or sole member is.* An annotated scalar is the scalar its
+  chain of references ends at, with that scalar's nullability. An annotated
+  object, however often annotated, is a copy of the object, and a copy annotated
+  as nullable names its nested types after itself. An `allOf` of one inline
+  element is that element, a free-form object and a response's array included.
+- *Which descriptions carry over.* The sole inline element alone documents the
+  type, so an undescribed element leaves it undocumented. A copy takes the inner
+  annotation's description or the object's, never the outer annotation's. A
+  property the parent declares as a `$ref` lends its description to no
+  restatement.
+- *Worked calls.* A `null` in a component's example passes no optional field.
 
 A subtype that is nothing but `allOf: [$ref <its discriminated base>]` is the
 `self-aliased-variant-value` departure in the inheritance spelling too
 (OmniTrust's `MappedField`): crozier keeps the tag-only wrapper that parses
 the document's payloads.
+
+**Property, item, map-value and response types, as measured.** Measured on the
+downloaded specs and on one document written for every shape, and pinned by
+`crates/crozier-e2e/tests/e2e/property_types.rs`, whose tests name each cause:
+
+- *When a schema is the component it names.* An array element that is an `allOf`
+  of one `$ref` is that component, whatever description, `readOnly` or
+  `type: object` stands beside it, in a property, an array component, a body and
+  a response; `nullable: true` there makes the element optional. A property of an
+  inline body or response offering one `$ref` through `oneOf` or `anyOf` is that
+  component as well. An open map beside alternatives is the map.
+- *What an inline type in a container is called.* It is named for the path to it:
+  `{Owner}{Prop}ItemValue` for the value of a map in a list, `…ValueItem` for the
+  element of a list in a map, `…ValueValue` for the leaf of a map of maps. An
+  array component whose element is a union of inline objects declares
+  `{Name}Item` over one model per member. Properties beside an element's
+  alternatives are lost, and the types they nest are declared all the same.
+- *Where `null` is carried.* A reference to a component that only admits `null` is
+  optional in its own place in a union. A `nullable` beside a component's own
+  `$ref` is ignored: the end of the chain decides. A nullable scalar as a map's
+  value stays nullable whether or not the map is, and a 3.0 `nullable: true`
+  beside a value's alternatives counts as the `null` alternative.
+- *What has no readable type.* A `type` JSON Schema does not define, a `$ref` with
+  no slash after its `#`, and a property or its element that writes only
+  `format: string` are unknown; only an array parameter's element of
+  `format: string` is a string. An object one of whose properties is a bare
+  string or boolean is unknown too, and as a property it is required and
+  undocumented, unless its `type` lists several types, which are read instead. A
+  required property of unknown type carries no description, where an optional one
+  does.
+- *Descriptions, enums and examples.* A component that is one inline object, with
+  or without `null` beside it, is documented by that object alone. A string
+  `const` is the only value of the `enum` beside it. A required property offering
+  an exampled scalar component, or a list of one, beside `null` is worked by the
+  component's example.
 
 **A multipart `allOf` of a `$ref` parent sends only its inline members' parts
 (a known Fern bug crozier matches).** Measured on PeerTube's document at Fern

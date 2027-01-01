@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "flagsmith-mcp",
+  "corpus_spec_ref": "2d82e20257b1447fc8aa6ba9af04cc097cf7ef00",
+  "corpus_spec_url": "https://raw.githubusercontent.com/Flagsmith/flagsmith-mcp/2d82e20257b1447fc8aa6ba9af04cc097cf7ef00/.speakeasy/out.openapi.yaml"
+}

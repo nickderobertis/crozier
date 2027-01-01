@@ -1,0 +1,4515 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NB Bond Auction Service",
+    "version": "1.0.0",
+    "description": "Public API for the CBDC tokenization sandbox bond service. Sandbox-scale demo backing the nb-ui reference frontend. See docs/plans/archive/openapi-v2-plan.md for design notes.",
+    "license": {
+      "name": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://bond-api.cbdc-sandbox.local",
+      "description": "Local Kind sandbox"
+    }
+  ],
+  "tags": [
+    {
+      "name": "system",
+      "description": "Service health"
+    },
+    {
+      "name": "bonds",
+      "description": "Bond resources (root of the resource tree)"
+    },
+    {
+      "name": "auctions",
+      "description": "Auction resources (bid/allocation subtree of a bond)"
+    },
+    {
+      "name": "bidders",
+      "description": "Sandbox bidder roster used by the impersonated-bid flow. Private keys are stored in plaintext — sandbox-only, never deploy against real funds."
+    },
+    {
+      "name": "central-bank",
+      "description": "Central Bank (Norges Bank) operator surface against the WNOK contract: mint, burn, transfer, allowlist add/remove. Operator-only — entra mode requires an operator App Role and returns 403 otherwise. Sandbox-only."
+    },
+    {
+      "name": "banking",
+      "description": "Commercial-bank tokenized deposits (TBD): one ERC-20 per bank, with supply, WNOK reserve backing, holders, and (mutations) allowlist / mint / burn / transfer. In entra mode, authenticated users with a recognised operator or tester App Role may use this surface. Sandbox-only."
+    },
+    {
+      "name": "admin",
+      "description": "Operator-only ingestion lifecycle (restart loop, drop-and-rebuild projection). Requires an operator App Role in entra mode (403 otherwise); auth is a no-op in none mode."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "getHealth",
+        "summary": "Service health",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Health and binding information",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/v1/admin/restart-ingestion": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "restartIngestion",
+        "summary": "Restart the in-process ingestion loop",
+        "description": "Tears down the running ingestion loop and starts a fresh one via the same retry-with-backoff helper used at boot. With `?fromBlock=0`, also drops every table in the central projection list so the rebuild starts from `START_BLOCK`. The bidders, banks, and operation-attempt audit tables are preserved systems of record. Returns once `loopRunning=true` or after a 5s timeout; the operator UI polls `/v1/health` to track the rest of the rebuild.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fromBlock",
+            "required": false,
+            "description": "Set to `0` to drop the projection before restarting (destructive — operator UI gates with a type-to-confirm phrase). Any other value, or absent, performs a plain restart without touching the projection.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restart completed within the timeout; payload reflects post-restart state.",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestartOutcome"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Restart accepted; loop is still coming up after the 5s timeout (e.g. chain still unreachable). Poll /v1/health to observe readiness.",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestartOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "subscribeLiveEvents",
+        "summary": "Subscribe to authenticated resource invalidations",
+        "description": "Long-lived SSE stream for UI refresh hints. Requires the same authenticated, recognised Entra role as other protected reads. Events contain coarse resource keys only; clients fetch current data through the normal API. There is no event replay.",
+        "x-live-resource-keys": [
+          "auctions",
+          "banking",
+          "bidders",
+          "bonds",
+          "central-bank",
+          "operations",
+          "registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE stream opened",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveEventStream"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "description": "Too Many Requests — connection attempts exceeded the global limit."
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/v1/bonds": {
+      "get": {
+        "tags": [
+          "bonds"
+        ],
+        "operationId": "listBonds",
+        "summary": "List all bonds with full subtree (auctions, bids, allocations, holders)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "testMode",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Sandbox-only umbrella \"test mode\" flag. The operator UI flips this from the top bar. Honoured only in `none` auth mode or for operator callers; ignored otherwise (the caller gets the sealed view and the normal close pre-check, not an error). When honoured, `testMode=true` enables: (a) unsealing of bids on auctions still in the BIDDING phase on bond / auction GETs; (b) skipping the API-side end-time pre-check on PATCH /v1/auctions/{id} (close) so the operator can attempt close before the bidding window expires — the on-chain contract still enforces `block.timestamp > metadata.end` and reverts with `InBidPhase()` if the window is open. Future test affordances will plumb through this same flag."
+          },
+          {
+            "in": "query",
+            "name": "includeDisabled",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "When true, include soft-deleted bonds in the response. Disabled bonds are hidden by default to keep the operator working list focused. See DELETE /v1/bonds/{isin}."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All bonds. Primary cache-priming call for the UI.",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bond"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "bonds"
+        ],
+        "operationId": "createBond",
+        "summary": "Create a bond partition without scheduling an auction. The first auction is scheduled separately via POST /v1/bonds/{isin}/auctions.",
+        "description": "Operator-only issuer action. In `entra` auth mode the bearer token must carry an operator App Role; any other recognised role gets 403 Forbidden before the request is validated. Open in `none` mode.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBondRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Newly created bond with no auctions yet",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bond"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Transaction accepted, but the resource projection is still catching up. This is not a failed mutation and must not be retried blindly.",
+            "headers": {
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/bonds/{isin}": {
+      "get": {
+        "tags": [
+          "bonds"
+        ],
+        "operationId": "getBond",
+        "summary": "Get a single bond with full subtree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "isin",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Isin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "testMode",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Sandbox-only umbrella \"test mode\" flag. The operator UI flips this from the top bar. Honoured only in `none` auth mode or for operator callers; ignored otherwise (the caller gets the sealed view and the normal close pre-check, not an error). When honoured, `testMode=true` enables: (a) unsealing of bids on auctions still in the BIDDING phase on bond / auction GETs; (b) skipping the API-side end-time pre-check on PATCH /v1/auctions/{id} (close) so the operator can attempt close before the bidding window expires — the on-chain contract still enforces `block.timestamp > metadata.end` and reverts with `InBidPhase()` if the window is open. Future test affordances will plumb through this same flag."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bond resource",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bond"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "bonds"
+        ],
+        "operationId": "disableBond",
+        "summary": "Soft-delete a bond. Requires no minted supply, no in-flight auction, and no FINALISED auction in history. Idempotent — returns 204 even if the bond is already disabled.",
+        "description": "Operator-only issuer action. In `entra` auth mode the bearer token must carry an operator App Role; any other recognised role gets 403 Forbidden before the request is validated. Open in `none` mode.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "isin",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Isin"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Bond disabled (or was already disabled)"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/bonds/{isin}/coupon-payments": {
+      "post": {
+        "tags": [
+          "bonds"
+        ],
+        "operationId": "payCoupon",
+        "summary": "Pay the next coupon to bond holders; the final payment also repays principal, burns every unit, and closes the bond. Operator-only — the cash leg is paid in WNOK from the government reserve (entra mode requires an operator App Role; 403 otherwise).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "isin",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Isin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldersBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated bond after submitting the coupon-payment tx",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bond"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Transaction accepted, but the resource projection is still catching up. This is not a failed mutation and must not be retried blindly.",
+            "headers": {
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/bonds/{isin}/history": {
+      "get": {
+        "tags": [
+          "bonds"
+        ],
+        "operationId": "listBondHistory",
+        "summary": "Paginated event history for a bond and its auctions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "isin",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Isin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Return events with block < this value"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event history",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEvent"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/bonds/{isin}/auctions": {
+      "post": {
+        "tags": [
+          "auctions"
+        ],
+        "operationId": "createAuction",
+        "summary": "Create an auction under a bond. Response is the updated parent Bond.",
+        "description": "Operator-only issuer action. In `entra` auth mode the bearer token must carry an operator App Role; any other recognised role gets 403 Forbidden before the request is validated. Open in `none` mode.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "isin",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Isin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAuctionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated bond with the new auction appended",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bond"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Transaction accepted, but the resource projection is still catching up. This is not a failed mutation and must not be retried blindly.",
+            "headers": {
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/auctions": {
+      "get": {
+        "tags": [
+          "auctions"
+        ],
+        "operationId": "listAuctions",
+        "summary": "List all auctions across bonds (flat view of the full tree)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "testMode",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Sandbox-only umbrella \"test mode\" flag. The operator UI flips this from the top bar. Honoured only in `none` auth mode or for operator callers; ignored otherwise (the caller gets the sealed view and the normal close pre-check, not an error). When honoured, `testMode=true` enables: (a) unsealing of bids on auctions still in the BIDDING phase on bond / auction GETs; (b) skipping the API-side end-time pre-check on PATCH /v1/auctions/{id} (close) so the operator can attempt close before the bidding window expires — the on-chain contract still enforces `block.timestamp > metadata.end` and reverts with `InBidPhase()` if the window is open. Future test affordances will plumb through this same flag."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All auctions with bids and allocations",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Auction"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/auctions/{auctionId}": {
+      "get": {
+        "tags": [
+          "auctions"
+        ],
+        "operationId": "getAuction",
+        "summary": "Get a single auction subtree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auctionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuctionId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "testMode",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Sandbox-only umbrella \"test mode\" flag. The operator UI flips this from the top bar. Honoured only in `none` auth mode or for operator callers; ignored otherwise (the caller gets the sealed view and the normal close pre-check, not an error). When honoured, `testMode=true` enables: (a) unsealing of bids on auctions still in the BIDDING phase on bond / auction GETs; (b) skipping the API-side end-time pre-check on PATCH /v1/auctions/{id} (close) so the operator can attempt close before the bidding window expires — the on-chain contract still enforces `block.timestamp > metadata.end` and reverts with `InBidPhase()` if the window is open. Future test affordances will plumb through this same flag."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Auction resource",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "auctions"
+        ],
+        "operationId": "closeAuction",
+        "summary": "Transition auction to a new status. Only \"closed\" accepted today.",
+        "description": "Operator-only issuer action. In `entra` auth mode the bearer token must carry an operator App Role; any other recognised role gets 403 Forbidden before the request is validated. Open in `none` mode.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auctionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuctionId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "testMode",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Sandbox-only umbrella \"test mode\" flag. The operator UI flips this from the top bar. Honoured only in `none` auth mode or for operator callers; ignored otherwise (the caller gets the sealed view and the normal close pre-check, not an error). When honoured, `testMode=true` enables: (a) unsealing of bids on auctions still in the BIDDING phase on bond / auction GETs; (b) skipping the API-side end-time pre-check on PATCH /v1/auctions/{id} (close) so the operator can attempt close before the bidding window expires — the on-chain contract still enforces `block.timestamp > metadata.end` and reverts with `InBidPhase()` if the window is open. Future test affordances will plumb through this same flag."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseAuctionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated auction after the state transition",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Transaction accepted, but the resource projection is still catching up. This is not a failed mutation and must not be retried blindly.",
+            "headers": {
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auctions"
+        ],
+        "operationId": "cancelAuction",
+        "summary": "Cancel auction (soft-delete; stays on-chain with status=\"cancelled\")",
+        "description": "Operator-only issuer action. In `entra` auth mode the bearer token must carry an operator App Role; any other recognised role gets 403 Forbidden before the request is validated. Open in `none` mode.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auctionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuctionId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancelled auction (status=\"cancelled\")",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Transaction accepted, but the resource projection is still catching up. This is not a failed mutation and must not be retried blindly.",
+            "headers": {
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/auctions/{auctionId}/finalisation": {
+      "put": {
+        "tags": [
+          "auctions"
+        ],
+        "operationId": "finaliseAuction",
+        "summary": "Approve and submit the selected allocation",
+        "description": "Operator-only issuer action. In `entra` auth mode the bearer token must carry an operator App Role; any other recognised role gets 403 Forbidden before the request is validated. Open in `none` mode.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auctionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuctionId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinaliseBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated auction after finalisation",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Auction"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Transaction accepted, but the resource projection is still catching up. This is not a failed mutation and must not be retried blindly.",
+            "headers": {
+              "X-Projection-Block": {
+                "description": "Highest chain block included in the SQLite projection used for this response.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/bidders": {
+      "get": {
+        "tags": [
+          "bidders"
+        ],
+        "operationId": "listBidders",
+        "summary": "List the sandbox bidder roster",
+        "responses": {
+          "200": {
+            "description": "All bidders in the roster",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bidder"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "bidders"
+        ],
+        "operationId": "createBidder",
+        "summary": "Create a bidder (generates a fresh keypair when privateKey is omitted)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBidderBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Newly created bidder",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bidder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/bidders/{address}": {
+      "delete": {
+        "tags": [
+          "bidders"
+        ],
+        "operationId": "deleteBidder",
+        "summary": "Delete a bidder. Hard-blocked while the bidder has unrevealed bids on an open auction.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content — operation succeeded; response body intentionally empty."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/bidders/{address}/bids": {
+      "post": {
+        "tags": [
+          "bidders"
+        ],
+        "operationId": "submitBidderBid",
+        "summary": "Submit a sealed bid on behalf of a roster bidder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitBidBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sealed bid as accepted on-chain",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SealedBid"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/registry": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "listRegistry",
+        "summary": "List contracts registered in the GlobalRegistry",
+        "responses": {
+          "200": {
+            "description": "Registered contracts (name -> address); the GlobalRegistry itself is first.",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegisteredContract"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/central-bank": {
+      "get": {
+        "tags": [
+          "central-bank"
+        ],
+        "operationId": "getCentralBank",
+        "summary": "Central Bank operator summary (CB address, WNOK balance, allowlist size)",
+        "responses": {
+          "200": {
+            "description": "Central Bank summary",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CentralBank"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/central-bank/allowlist": {
+      "get": {
+        "tags": [
+          "central-bank"
+        ],
+        "operationId": "listWnokAllowlist",
+        "summary": "List addresses on the WNOK allowlist",
+        "responses": {
+          "200": {
+            "description": "Allowlist entries",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllowlistEntry"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/central-bank/allowlist/{address}": {
+      "put": {
+        "tags": [
+          "central-bank"
+        ],
+        "operationId": "addToWnokAllowlist",
+        "summary": "Add an address to the WNOK allowlist (idempotent)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the on-chain add",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "central-bank"
+        ],
+        "operationId": "removeFromWnokAllowlist",
+        "summary": "Remove an address from the WNOK allowlist (idempotent)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the on-chain remove",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/central-bank/wnok/mint": {
+      "post": {
+        "tags": [
+          "central-bank"
+        ],
+        "operationId": "mintWnok",
+        "summary": "Mint WNOK to an allowlisted address",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WnokMintBurnBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the mint",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/central-bank/wnok/burn": {
+      "post": {
+        "tags": [
+          "central-bank"
+        ],
+        "operationId": "burnWnok",
+        "summary": "Burn WNOK from an allowlisted address",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WnokMintBurnBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the burn",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/central-bank/wnok/transfer": {
+      "post": {
+        "tags": [
+          "central-bank"
+        ],
+        "operationId": "transferWnok",
+        "summary": "Transfer WNOK from the CB account to an allowlisted recipient",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WnokTransferBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the transfer",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/banking/banks": {
+      "get": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "listBanks",
+        "summary": "List the banks the operator can act as (configured + created; signer selector)",
+        "responses": {
+          "200": {
+            "description": "Banks (configured + created)",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BankInfo"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "createBank",
+        "summary": "Create a bank: deploy a fresh TBD signed by the bank key (generated when privateKey is omitted), register \"TBD <name>\" in GlobalRegistry, and optionally add the bank to the WNOK allowlist",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBankBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Newly created bank",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/banking/tbd": {
+      "get": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "listTbd",
+        "summary": "List all deployed TBD tokens (one per bank) with supply, reserve, and holders",
+        "responses": {
+          "200": {
+            "description": "TBD tokens",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TbdToken"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/banking/tbd/{address}": {
+      "get": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "getTbd",
+        "summary": "Get one TBD token by its contract address",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TBD token",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TbdToken"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/banking/tbd/{address}/allowlist/{holder}": {
+      "put": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "addToTbdAllowlist",
+        "summary": "Add an address to a TBD's allowlist (signed by the owning bank; idempotent)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          {
+            "in": "path",
+            "name": "holder",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the on-chain add",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "removeFromTbdAllowlist",
+        "summary": "Remove an address from a TBD's allowlist (signed by the owning bank; idempotent)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          {
+            "in": "path",
+            "name": "holder",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the on-chain remove",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/banking/tbd/{address}/mint": {
+      "post": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "mintTbd",
+        "summary": "Mint TBD to an allowlisted address (signed by the owning bank)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TbdMintBurnBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the mint",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/banking/tbd/{address}/burn": {
+      "post": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "burnTbd",
+        "summary": "Burn TBD from an allowlisted address (signed by the owning bank)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TbdMintBurnBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the burn",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/banking/tbd/{address}/transfer": {
+      "post": {
+        "tags": [
+          "banking"
+        ],
+        "operationId": "transferTbd",
+        "summary": "Transfer TBD from the owning bank's account to an allowlisted recipient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TbdTransferBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transaction reference for the transfer",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRef"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/v1/operations": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "operationId": "listOperations",
+        "summary": "List operator operation attempts (audit trail), newest first",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation attempts, newest first",
+            "headers": {
+              "ETag": {
+                "description": "MD5 of the response body. Reuse via If-None-Match for cache revalidation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OperationAttempt"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified — If-None-Match matched current ETag; cached body still valid."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateBondRequest": {
+        "type": "object",
+        "properties": {
+          "isin": {
+            "$ref": "#/components/schemas/Isin"
+          },
+          "maturityDuration": {
+            "description": "Maturity in DURATION_SCALAR units. The contract multiplies by DURATION_SCALAR; do not pre-convert.",
+            "$ref": "#/components/schemas/BigIntString"
+          }
+        },
+        "required": [
+          "isin",
+          "maturityDuration"
+        ],
+        "description": "Request body for POST /v1/bonds"
+      },
+      "Isin": {
+        "type": "string",
+        "minLength": 1,
+        "description": "ISIN identifying a bond",
+        "examples": [
+          "NO0012345678"
+        ]
+      },
+      "BigIntString": {
+        "type": "string",
+        "pattern": "^[0-9]+$",
+        "description": "Decimal string representation of a uint256",
+        "examples": [
+          "1000000000000000000"
+        ]
+      },
+      "HoldersBody": {
+        "type": "object",
+        "properties": {
+          "holders": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Explicit holder set, or null to let the API resolve every current holder. Must cover the whole partition supply; duplicates are rejected."
+          }
+        },
+        "required": [
+          "holders"
+        ],
+        "description": "Body for the coupon-payment operation"
+      },
+      "Address": {
+        "type": "string",
+        "pattern": "^0x[a-fA-F0-9]{40}$",
+        "description": "Ethereum address",
+        "examples": [
+          "0x1234567890abcdef1234567890abcdef12345678"
+        ]
+      },
+      "CreateAuctionBody": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/AuctionType"
+          },
+          "end": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Auction close timestamp (unix seconds)",
+            "examples": [
+              "1000000000000000000"
+            ],
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "size": {
+            "description": "Offering or buyback size in 1000-NOK units",
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "maturityDuration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Maturity in DURATION_SCALAR units (years on a real chain; sandbox treats each unit as 60 seconds for fast testing). The contract multiplies by DURATION_SCALAR to derive seconds — do not pre-convert. Required for RATE auctions; null otherwise."
+          }
+        },
+        "required": [
+          "type",
+          "end",
+          "size",
+          "maturityDuration"
+        ],
+        "description": "Request body for creating an auction under a bond"
+      },
+      "AuctionType": {
+        "type": "string",
+        "enum": [
+          "RATE",
+          "PRICE",
+          "BUYBACK"
+        ],
+        "description": "Auction pricing model"
+      },
+      "CloseAuctionBody": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "closed",
+            "description": "Target status. Only \"closed\" is accepted today; enum extensible later."
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "description": "PATCH body for the close transition"
+      },
+      "FinaliseBody": {
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "const": true,
+            "description": "Approve and submit the selected allocation on-chain."
+          },
+          "winningBidIndexes": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BidIndex"
+            },
+            "description": "Sealed-bid indexes (each Bid.bidIndex) selected as winners. The server recomputes the allocation over exactly these bids and ignores all unselected bids."
+          },
+          "expectedClearingRate": {
+            "$ref": "#/components/schemas/Bps"
+          }
+        },
+        "required": [
+          "approve",
+          "winningBidIndexes",
+          "expectedClearingRate"
+        ],
+        "description": "Approve-only finalisation request. The server recomputes the clearing rate over the selected bids and rejects on mismatch, so issuance cannot silently diverge from what the operator reviewed. Use the durable cancel transition instead of a local-only rejection."
+      },
+      "BidIndex": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "On-chain sealed-bid array index identifying this bid within its auction. Stable for the life of the auction; used by the operator UI to address winners at finalisation."
+      },
+      "Bps": {
+        "type": "string",
+        "pattern": "^[0-9]+$",
+        "description": "Basis points (1e4 precision). 425 = 4.25%, 9875 = 98.75%.",
+        "examples": [
+          "425",
+          "9875",
+          "10123"
+        ]
+      },
+      "CreateBidderBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Human-readable bidder label"
+          },
+          "privateKey": {
+            "description": "Optional import of an existing 32-byte hex key. Generated if omitted.",
+            "type": "string",
+            "pattern": "^0x[a-fA-F0-9]{64}$"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "Request body for creating a bidder"
+      },
+      "SubmitBidBody": {
+        "type": "object",
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/AuctionId"
+          },
+          "units": {
+            "description": "Bid size in 1000-NOK units",
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "rate": {
+            "description": "Bid rate (bps). Interpretation depends on auction type — yield for RATE, price-per-100 for PRICE/BUYBACK.",
+            "$ref": "#/components/schemas/Bps"
+          }
+        },
+        "required": [
+          "auctionId",
+          "units",
+          "rate"
+        ],
+        "description": "Request body for impersonated bid submission. The server builds the plaintext, signs the EIP-712 BidIntent with the stored bidder key, dual-wraps with the auctioneer sealing key, and calls BondAuction.submitBid from the bidder’s wallet."
+      },
+      "AuctionId": {
+        "type": "string",
+        "pattern": "^0x[a-fA-F0-9]{64}$",
+        "description": "Auction identifier (bytes32 hex)",
+        "examples": [
+          "0x1234abcd00000000000000000000000000000000000000000000000000000000"
+        ]
+      },
+      "WnokMintBurnBody": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "Target address (must be on the WNOK allowlist)",
+            "$ref": "#/components/schemas/Address"
+          },
+          "amount": {
+            "description": "Amount in 1-NOK units (uint256)",
+            "$ref": "#/components/schemas/BigIntString"
+          }
+        },
+        "required": [
+          "address",
+          "amount"
+        ],
+        "description": "Body for mint / burn operations"
+      },
+      "WnokTransferBody": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/BigIntString"
+          }
+        },
+        "required": [
+          "to",
+          "amount"
+        ],
+        "description": "Body for a transfer from the CB account"
+      },
+      "CreateBankBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Human-readable bank label. Also derives the GlobalRegistry key (\"TBD <name>\") and the token symbol."
+          },
+          "privateKey": {
+            "description": "Optional import of an existing 32-byte hex key. Generated if omitted.",
+            "type": "string",
+            "pattern": "^0x[a-fA-F0-9]{64}$"
+          },
+          "enableWnokSettlement": {
+            "default": true,
+            "description": "Add the bank address to the WNOK allowlist so it can hold the WNOK reserve and settle cross-bank. Default true.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "Request body for creating a bank (deploys a fresh TBD contract)"
+      },
+      "TbdMintBurnBody": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "Target address (must be on the TBD allowlist)",
+            "$ref": "#/components/schemas/Address"
+          },
+          "amount": {
+            "description": "Amount in whole TBD units (decimals = 0)",
+            "$ref": "#/components/schemas/BigIntString"
+          }
+        },
+        "required": [
+          "address",
+          "amount"
+        ],
+        "description": "Body for TBD mint / burn operations"
+      },
+      "TbdTransferBody": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/BigIntString"
+          }
+        },
+        "required": [
+          "to",
+          "amount"
+        ],
+        "description": "Body for a transfer from the owning bank's account"
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "URI reference categorising the error",
+            "examples": [
+              "about:blank"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Short, human-readable summary"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "HTTP status code"
+          },
+          "detail": {
+            "description": "Human-readable explanation",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "description": "Path that produced the error",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProblemFieldError"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Populated for 400 validation failures; null otherwise"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "errors"
+        ],
+        "additionalProperties": false,
+        "description": "RFC 7807 error body. Returned for every 4xx/5xx response."
+      },
+      "ProblemFieldError": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "additionalProperties": false,
+        "description": "Per-field validation error"
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ]
+          },
+          "contracts": {
+            "$ref": "#/components/schemas/HealthContracts"
+          },
+          "sealingPubKey": {
+            "$ref": "#/components/schemas/HexString"
+          },
+          "chain": {
+            "$ref": "#/components/schemas/HealthChain"
+          },
+          "ingestion": {
+            "$ref": "#/components/schemas/HealthIngestion"
+          }
+        },
+        "required": [
+          "status",
+          "contracts",
+          "sealingPubKey",
+          "chain",
+          "ingestion"
+        ],
+        "additionalProperties": false,
+        "description": "Service health and binding information"
+      },
+      "HealthContracts": {
+        "type": "object",
+        "properties": {
+          "bondManager": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "bondAuction": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "bondToken": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "wnok": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WNOK contract address; null when WNOK is not registered in GlobalRegistry"
+          },
+          "bondManagerCompatible": {
+            "description": "True when the deployed BondManager exposes GOV_RESERVE() (the ABI this service is built against); false when the call reverts, meaning the contract predates this API; null when the chain is unreachable",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bondManager",
+          "bondAuction",
+          "bondToken",
+          "wnok",
+          "bondManagerCompatible"
+        ],
+        "additionalProperties": false,
+        "description": "Contract addresses the service is bound to"
+      },
+      "HexString": {
+        "type": "string",
+        "pattern": "^0x[a-fA-F0-9]+$",
+        "description": "Hex string",
+        "examples": [
+          "0xabc123"
+        ]
+      },
+      "HealthChain": {
+        "type": "object",
+        "properties": {
+          "rpcUrl": {
+            "type": "string",
+            "description": "Sanitised RPC endpoint — protocol://host[:port] only, no credentials or path",
+            "examples": [
+              "http://besu-archive.besu:8545"
+            ]
+          },
+          "chainId": {
+            "description": "EVM chainId reported by the provider, or null when unreachable",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "head": {
+            "description": "Chain head block number, or null when unreachable",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "headReachable": {
+            "type": "boolean",
+            "description": "True iff the backend could read the chain head at the time of this request"
+          }
+        },
+        "required": [
+          "rpcUrl",
+          "chainId",
+          "head",
+          "headReachable"
+        ],
+        "additionalProperties": false,
+        "description": "On-chain reachability and head state"
+      },
+      "HealthIngestion": {
+        "type": "object",
+        "properties": {
+          "loopRunning": {
+            "type": "boolean",
+            "description": "True once startIngestionLoop() has wired its setInterval"
+          },
+          "lastBlockProcessed": {
+            "description": "Last block the loop wrote to the projection, or null before the first tick",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lag": {
+            "description": "chain.head - ingestion.lastBlockProcessed; null when either side is unknown",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pollIntervalMs": {
+            "type": "number",
+            "description": "Configured poll cadence for the ingestion loop"
+          },
+          "lastTickAt": {
+            "description": "Unix-epoch ms of the last tick (success or failure), or null pre-first-tick",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lastEventTxHash": {
+            "description": "Most recent tx hash whose log we ingested; null before any events have been seen this process",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "consecutiveFailures": {
+            "type": "number",
+            "description": "Count of tick failures since the last success; reset on each successful tick"
+          },
+          "recentErrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentIngestionError"
+            },
+            "description": "Ring buffer (newest first, max 10) of the most recent ingestion-loop errors. Cleared on a successful restart via /v1/admin/restart-ingestion."
+          }
+        },
+        "required": [
+          "loopRunning",
+          "lastBlockProcessed",
+          "lag",
+          "pollIntervalMs",
+          "lastTickAt",
+          "lastEventTxHash",
+          "consecutiveFailures",
+          "recentErrors"
+        ],
+        "additionalProperties": false,
+        "description": "Runtime state of the in-process ingestion loop"
+      },
+      "RecentIngestionError": {
+        "type": "object",
+        "properties": {
+          "ts": {
+            "type": "number",
+            "description": "Unix-epoch ms when the error was observed"
+          },
+          "message": {
+            "type": "string",
+            "description": "Error message from the failing tick"
+          },
+          "code": {
+            "description": "Error code (ethers `err.code`) or class name; null when neither set",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ts",
+          "message",
+          "code"
+        ],
+        "additionalProperties": false,
+        "description": "Single entry in the ring buffer of recent ingestion errors"
+      },
+      "RestartOutcome": {
+        "type": "object",
+        "properties": {
+          "restarted": {
+            "type": "boolean",
+            "description": "True when the ingestion loop confirmed `loopRunning=true` within the 5s timeout. False means the loop is still coming up (e.g. chain unreachable); operator UI should poll /v1/health to track readiness."
+          },
+          "status": {
+            "description": "Post-restart snapshot of the ingestion-loop state",
+            "$ref": "#/components/schemas/HealthIngestion"
+          }
+        },
+        "required": [
+          "restarted",
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "Result of POST /v1/admin/restart-ingestion"
+      },
+      "LiveEventStream": {
+        "type": "string",
+        "description": "UTF-8 Server-Sent Events stream. `changed` event data is JSON with one `changed` array. Allowed resource keys are auctions, banking, bidders, bonds, central-bank, operations, and registry. Comment frames are connection/heartbeat signals. No domain data is sent.",
+        "examples": [
+          "event: changed\ndata: {\"changed\":[\"auctions\",\"bonds\"]}\n\n"
+        ]
+      },
+      "Bond": {
+        "type": "object",
+        "properties": {
+          "isin": {
+            "$ref": "#/components/schemas/Isin"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BondStatus"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "totalSupply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contracts": {
+            "$ref": "#/components/schemas/BondContracts"
+          },
+          "maturity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BondMaturity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coupon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BondCoupon"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HolderBalance"
+            }
+          },
+          "auctions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Auction"
+            }
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "isin",
+          "status",
+          "disabled",
+          "totalSupply",
+          "contracts",
+          "maturity",
+          "coupon",
+          "holders",
+          "auctions",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "Bond resource carrying the full subtree of auctions, bids, allocations, and holders."
+      },
+      "BondStatus": {
+        "type": "string",
+        "enum": [
+          "staged",
+          "auctioning",
+          "outstanding",
+          "matured"
+        ],
+        "description": "Bond lifecycle status. `matured` is terminal: the final coupon paid principal and every unit was burned."
+      },
+      "BondContracts": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "auction": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "manager": {
+            "$ref": "#/components/schemas/Address"
+          }
+        },
+        "required": [
+          "token",
+          "auction",
+          "manager"
+        ],
+        "additionalProperties": false,
+        "description": "Contracts involved in this bond"
+      },
+      "BondMaturity": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationYears": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "anyOf": [
+              {
+                "description": "Unix timestamp in seconds (decimal string).",
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remainingYears": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "duration",
+          "durationYears",
+          "date",
+          "remaining",
+          "remainingYears"
+        ],
+        "additionalProperties": false,
+        "description": "Maturity schedule at the projection checkpoint"
+      },
+      "BondCoupon": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationYears": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rateBps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Bps"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastPaymentAt": {
+            "anyOf": [
+              {
+                "description": "Unix timestamp in seconds (decimal string).",
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Timestamp of the most recent coupon baseline. The projection initialises this to the finalise/issuance timestamp, so until the first payout it is the issuance date."
+          },
+          "nextPaymentDue": {
+            "anyOf": [
+              {
+                "description": "Unix timestamp in seconds (decimal string).",
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payable": {
+            "type": "boolean",
+            "description": "True when the projection checkpoint timestamp has reached the next payment and payments remain."
+          },
+          "payments": {
+            "$ref": "#/components/schemas/CouponPayments"
+          }
+        },
+        "required": [
+          "duration",
+          "durationYears",
+          "rateBps",
+          "lastPaymentAt",
+          "nextPaymentDue",
+          "payable",
+          "payments"
+        ],
+        "additionalProperties": false,
+        "description": "Coupon configuration and payment progress"
+      },
+      "CouponPayments": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "total",
+          "made",
+          "remaining"
+        ],
+        "additionalProperties": false,
+        "description": "Coupon payment progress"
+      },
+      "HolderBalance": {
+        "type": "object",
+        "properties": {
+          "holder": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "holder",
+          "balance",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "A single bond holder and their balance"
+      },
+      "Auction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/AuctionId"
+          },
+          "isin": {
+            "$ref": "#/components/schemas/Isin"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AuctionType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AuctionStatus"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "description": "Unix timestamp in seconds (decimal string).",
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maturityDuration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "sealingPubKey": {
+            "$ref": "#/components/schemas/HexString"
+          },
+          "contracts": {
+            "$ref": "#/components/schemas/AuctionContracts"
+          },
+          "bids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bid"
+            }
+          },
+          "allocation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Allocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "txs": {
+            "$ref": "#/components/schemas/AuctionTxs"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "isin",
+          "type",
+          "status",
+          "end",
+          "size",
+          "maturityDuration",
+          "owner",
+          "sealingPubKey",
+          "contracts",
+          "bids",
+          "allocation",
+          "txs",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "Auction subtree. Bid shape is discriminated by state; allocation is null until close."
+      },
+      "AuctionStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed",
+          "finalised",
+          "cancelled"
+        ],
+        "description": "Auction lifecycle status"
+      },
+      "AuctionContracts": {
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "token": {
+            "$ref": "#/components/schemas/Address"
+          }
+        },
+        "required": [
+          "auction",
+          "token"
+        ],
+        "additionalProperties": false,
+        "description": "Contracts involved in this auction"
+      },
+      "Bid": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SealedBid"
+          },
+          {
+            "$ref": "#/components/schemas/UnsealedBid"
+          }
+        ],
+        "description": "Bid in its sealed or unsealed disclosure state",
+        "type": "object",
+        "discriminator": {
+          "propertyName": "state",
+          "mapping": {
+            "sealed": "#/components/schemas/SealedBid",
+            "unsealed": "#/components/schemas/UnsealedBid"
+          }
+        }
+      },
+      "SealedBid": {
+        "type": "object",
+        "properties": {
+          "bidder": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "state": {
+            "type": "string",
+            "const": "sealed"
+          },
+          "bidIndex": {
+            "$ref": "#/components/schemas/BidIndex"
+          },
+          "ciphertext": {
+            "$ref": "#/components/schemas/HexString"
+          },
+          "plaintextHash": {
+            "$ref": "#/components/schemas/HexString"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "bidder",
+          "state",
+          "bidIndex",
+          "ciphertext",
+          "plaintextHash",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "Encrypted bid visible before auction close"
+      },
+      "UnsealedBid": {
+        "type": "object",
+        "properties": {
+          "bidder": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "state": {
+            "type": "string",
+            "const": "unsealed"
+          },
+          "bidIndex": {
+            "$ref": "#/components/schemas/BidIndex"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Bps"
+          },
+          "units": {
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "bidder",
+          "state",
+          "bidIndex",
+          "rate",
+          "units",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "Decrypted bid visible after auction close"
+      },
+      "Allocation": {
+        "type": "object",
+        "properties": {
+          "clearingRate": {
+            "$ref": "#/components/schemas/Bps"
+          },
+          "totalAllocated": {
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "hash": {
+            "description": "Off-chain commitment to the computed allocation (clearing rate + each bidder share); recomputed server-side and confirmed by the operator at finalisation.",
+            "$ref": "#/components/schemas/HexString"
+          },
+          "auctionType": {
+            "$ref": "#/components/schemas/AuctionType"
+          },
+          "computedAt": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Unix timestamp in milliseconds."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllocationEntry"
+            }
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "clearingRate",
+          "totalAllocated",
+          "hash",
+          "auctionType",
+          "computedAt",
+          "entries",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "Computed allocation result for a closed auction"
+      },
+      "AllocationEntry": {
+        "type": "object",
+        "properties": {
+          "bidder": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "units": {
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Bps"
+          }
+        },
+        "required": [
+          "bidder",
+          "units",
+          "rate"
+        ],
+        "additionalProperties": false,
+        "description": "A single bidder share of a completed allocation"
+      },
+      "AuctionTxs": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "$ref": "#/components/schemas/TxRef"
+          },
+          "close": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TxRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finalise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TxRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TxRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "create",
+          "close",
+          "finalise",
+          "cancel"
+        ],
+        "additionalProperties": false,
+        "description": "Lifecycle transaction references"
+      },
+      "TxRef": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/HexString"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Block number, or null if not yet mined / unknown."
+          }
+        },
+        "required": [
+          "hash",
+          "block"
+        ],
+        "additionalProperties": false,
+        "description": "Reference to an on-chain transaction"
+      },
+      "MutationAccepted": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "accepted"
+          },
+          "projectionPending": {
+            "type": "boolean",
+            "const": true
+          },
+          "transaction": {
+            "type": "object",
+            "properties": {
+              "hash": {
+                "$ref": "#/components/schemas/HexString"
+              },
+              "block": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Block number, or null if not yet mined / unknown."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "hash",
+              "block"
+            ],
+            "additionalProperties": false
+          },
+          "resource": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "bond",
+                  "auction"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "status",
+          "projectionPending",
+          "transaction",
+          "resource"
+        ],
+        "additionalProperties": false,
+        "description": "The transaction was broadcast or mined, but the read projection did not catch up within the bounded response wait. Re-fetch the identified resource after the next SSE event."
+      },
+      "HistoryEvent": {
+        "type": "object",
+        "properties": {
+          "isin": {
+            "$ref": "#/components/schemas/Isin"
+          },
+          "auctionId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuctionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "block": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "txHash": {
+            "$ref": "#/components/schemas/HexString"
+          },
+          "payload": {}
+        },
+        "required": [
+          "isin",
+          "auctionId",
+          "type",
+          "block",
+          "txHash",
+          "payload"
+        ],
+        "additionalProperties": false,
+        "description": "Immutable projected bond or auction event"
+      },
+      "Bidder": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable bidder label, unique per sandbox"
+          },
+          "publicKey": {
+            "description": "Compressed secp256k1 public key (33-byte hex)",
+            "$ref": "#/components/schemas/HexString"
+          },
+          "privateKey": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexString"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Private key, hex (0x + 64 chars). Returned only in the unauthenticated local `none` auth mode, and only for keys the API generated or an operator imported. Null in `entra` mode and for fixture bidders whose key comes from a PK_* environment override: the server holds the key and signs with it, but never returns it."
+          },
+          "ethBalance": {
+            "description": "Current ETH balance in wei",
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "wnokBalance": {
+            "description": "Current WNOK balance in 1-NOK units. \"0\" until WNOK is reachable.",
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "createdAt": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Creation timestamp (unix milliseconds)"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "name",
+          "publicKey",
+          "privateKey",
+          "ethBalance",
+          "wnokBalance",
+          "createdAt",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "Sandbox bidder roster entry. The same private key signs transactions, signs EIP-712 bid intents, and acts as the bidder pubkey for the dual-wrap encryption."
+      },
+      "RegisteredContract": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name the contract is registered under in GlobalRegistry"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ],
+        "additionalProperties": false,
+        "description": "A contract registered in the GlobalRegistry (name -> address)"
+      },
+      "CentralBank": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "The CB operator's EVM address",
+            "$ref": "#/components/schemas/Address"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "False when CENTRAL_BANK_PK is unset or the WNOK contract is not registered — endpoints respond 503"
+          },
+          "wnok": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "contractAddress": {
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  "balance": {
+                    "description": "CB account balance in 1-NOK units",
+                    "$ref": "#/components/schemas/BigIntString"
+                  },
+                  "totalSupply": {
+                    "description": "Total WNOK in existence (minted minus burned), in 1-NOK units",
+                    "$ref": "#/components/schemas/BigIntString"
+                  },
+                  "allowlistSize": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "contractAddress",
+                  "balance",
+                  "totalSupply",
+                  "allowlistSize"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WNOK binding state. Null when WNOK is unreachable."
+          },
+          "govReserve": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "description": "BondManager.GOV_RESERVE — the government reserve account (a WNOK holder)",
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  "wnokBalance": {
+                    "description": "Live WNOK balance of the reserve in 1-NOK units. Issuance credits it; buyback, coupon, and redemption debit it.",
+                    "$ref": "#/components/schemas/BigIntString"
+                  }
+                },
+                "required": [
+                  "address",
+                  "wnokBalance"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The government reserve account every bond cash leg settles against, with its WNOK balance. Null when BondManager is unavailable."
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "available",
+          "wnok",
+          "govReserve",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "Central Bank operator summary"
+      },
+      "AllowlistEntry": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "wnokBalance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address's current WNOK balance; null when the chain read failed."
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "wnokBalance",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "A single allowlisted address with its live WNOK holding"
+      },
+      "TransactionRef": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/HexString"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Block number, or null if not yet mined / unknown."
+          }
+        },
+        "required": [
+          "hash",
+          "block"
+        ],
+        "additionalProperties": false,
+        "description": "On-chain transaction reference (hash + block)"
+      },
+      "BankInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Bank label, e.g. \"Nordea Bank\""
+          },
+          "address": {
+            "description": "The bank's on-chain EVM address as recorded by its TBD contract (getBankAddress) — always chain truth, never derived from server-side key material",
+            "$ref": "#/components/schemas/Address"
+          },
+          "actAsAvailable": {
+            "type": "boolean",
+            "description": "Whether the API holds a signing key matching this bank address, i.e. whether \"act as bank\" mutations (mint / burn / transfer / allowlist) can succeed. False when the environment's on-chain bank was not created with a key this API knows"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "actAsAvailable",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "A bank the operator can act as — configured fixture or created from the Banking page. The server holds the signing key; only the address is exposed. Feeds the UI bank selector."
+      },
+      "TbdToken": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "description": "TBD contract address — the resource id",
+            "$ref": "#/components/schemas/Address"
+          },
+          "name": {
+            "type": "string",
+            "description": "Token name, e.g. \"TBD Nordea\""
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Token symbol, e.g. \"TBDnordea\""
+          },
+          "decimals": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Always 0 — TBD is denominated in whole units"
+          },
+          "totalSupply": {
+            "description": "Total TBD issued, whole units",
+            "$ref": "#/components/schemas/BigIntString"
+          },
+          "bank": {
+            "$ref": "#/components/schemas/TbdBank"
+          },
+          "reserve": {
+            "$ref": "#/components/schemas/TbdReserve"
+          },
+          "holders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TbdHolder"
+            },
+            "description": "Allowlisted addresses with their TBD balances (sandbox-scale)"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5 of canonical (key-sorted) JSON of this DTO. Server-computed; clients compare as opaque strings for cache validation.",
+            "examples": [
+              "9e107d9d372bb6826bd81d3542a419d6"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "name",
+          "symbol",
+          "decimals",
+          "totalSupply",
+          "bank",
+          "reserve",
+          "holders",
+          "md5"
+        ],
+        "additionalProperties": false,
+        "description": "A tokenized bank deposit (TBD) — one ERC-20 per commercial bank, allowlist-gated and WNOK-reserve-backed. The same DTO is returned by the list and the single-token GET."
+      },
+      "TbdBank": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Owning bank label, e.g. \"Nordea Bank\""
+          },
+          "address": {
+            "description": "Owning bank's EVM address — holds admin / minter / burner on this token",
+            "$ref": "#/components/schemas/Address"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ],
+        "additionalProperties": false,
+        "description": "The commercial bank that owns this TBD token"
+      },
+      "TbdReserve": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "wnokBalance": {
+                "description": "Owning bank's WNOK balance — the central-bank-money reserve",
+                "$ref": "#/components/schemas/BigIntString"
+              },
+              "backed": {
+                "type": "boolean",
+                "description": "True when the bank WNOK reserve covers the TBD supply (reserve >= totalSupply). Informational only — 1:1 backing is not enforced on-chain."
+              },
+              "bankAllowlisted": {
+                "type": "boolean",
+                "description": "True when the owning bank's address is on the WNOK allowlist — i.e. it can hold the WNOK reserve and settle cross-bank in WNOK."
+              }
+            },
+            "required": [
+              "wnokBalance",
+              "backed",
+              "bankAllowlisted"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "WNOK reserve backing (informational). Null when WNOK is unreachable."
+      },
+      "TbdHolder": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "balance": {
+            "description": "TBD balance in whole units (the contract uses decimals = 0)",
+            "$ref": "#/components/schemas/BigIntString"
+          }
+        },
+        "required": [
+          "address",
+          "balance"
+        ],
+        "additionalProperties": false,
+        "description": "An allowlisted TBD holder and its balance. Always read with its parent token."
+      },
+      "OperationAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Monotonic attempt id (higher = newer)"
+          },
+          "opType": {
+            "$ref": "#/components/schemas/OperationType"
+          },
+          "target": {
+            "type": "string",
+            "description": "Primary resource the operation acted on: ISIN, auction id, address, or bank name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OperationStatus"
+          },
+          "txHash": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexString"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transaction hash when one was broadcast; null when gas estimation rejected the send before broadcast or the operation spans multiple transactions"
+          },
+          "error": {
+            "description": "Decoded revert reason or failure message; null on success",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Small operation-specific payload (amounts as strings, counts)"
+          },
+          "createdAt": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Attempt timestamp (unix seconds, server clock)"
+          }
+        },
+        "required": [
+          "id",
+          "opType",
+          "target",
+          "status",
+          "txHash",
+          "error",
+          "detail",
+          "createdAt"
+        ],
+        "additionalProperties": false,
+        "description": "One operator-initiated on-chain operation attempt from the persistent audit trail. Failed attempts mostly never reach the chain (rejected at gas estimation), so this trail is their only durable record."
+      },
+      "OperationType": {
+        "type": "string",
+        "enum": [
+          "BOND_CREATE",
+          "BOND_DISABLE",
+          "AUCTION_CREATE",
+          "AUCTION_CLOSE",
+          "AUCTION_CANCEL",
+          "AUCTION_FINALISE",
+          "COUPON_PAYMENT",
+          "REDEMPTION",
+          "BID_SUBMISSION",
+          "WNOK_MINT",
+          "WNOK_BURN",
+          "WNOK_TRANSFER",
+          "WNOK_ALLOWLIST_ADD",
+          "WNOK_ALLOWLIST_REMOVE",
+          "BANK_CREATE",
+          "TBD_MINT",
+          "TBD_BURN",
+          "TBD_TRANSFER",
+          "TBD_ALLOWLIST_ADD",
+          "TBD_ALLOWLIST_REMOVE"
+        ],
+        "description": "Operator-initiated on-chain operation recorded in the audit trail"
+      },
+      "OperationStatus": {
+        "type": "string",
+        "enum": [
+          "SUCCEEDED",
+          "REVERTED",
+          "FAILED",
+          "PARTIAL"
+        ],
+        "description": "Attempt outcome. REVERTED carries the decoded on-chain reason; FAILED is a transport or validation failure; PARTIAL is reserved for future per-leg settlement outcomes."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Validation failed; `errors[]` populated.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Authentication required or token invalid.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Authenticated, but the token lacks a role required for this resource (entra mode only). Central Bank and admin endpoints require an operator App Role; banking and other protected endpoints require at least one recognised operator or tester role.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource does not exist.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Operation conflicts with current resource state.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected sandbox server error. `detail` contains the thrown message to support technology testing and must not be treated as a production-safe disclosure policy.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Required chain or sandbox service state is temporarily unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Microsoft Entra ID access token. In deployments where NB_BOND_API_AUTH_MODE=none (local sandbox default), the header is accepted but not validated. In entra mode the token must carry a recognised App Role in its `roles` claim (see the 403 response); Central Bank and admin endpoints require an operator role."
+      }
+    }
+  }
+}

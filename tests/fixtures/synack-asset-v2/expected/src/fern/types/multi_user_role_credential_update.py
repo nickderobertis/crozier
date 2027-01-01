@@ -1,0 +1,7 @@
+
+
+import typing
+
+from .user_role_credential_update_multi_item import UserRoleCredentialUpdateMultiItem
+
+MultiUserRoleCredentialUpdate = typing.List[UserRoleCredentialUpdateMultiItem]

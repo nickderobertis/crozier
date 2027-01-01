@@ -1,0 +1,214 @@
+# The shapes behind the echoed-stream tests of `spec_pool_request_details.rs`: an
+# operation whose JSON body and response are one component, streamed when a body
+# property says so or always, under each security. Written for these tests; the
+# certified pair's own tree of it compares clean in both enum modes.
+openapi: 3.0.3
+info:
+  title: Kennel Desk
+  version: 1.0.0
+servers:
+  - url: https://kennels.example.com
+paths:
+  /conditional/open:
+    post:
+      operationId: conditionalOpen
+      security: []
+      x-fern-streaming:
+        stream-condition: $request.stream
+        response:
+          $ref: '#/components/schemas/Kennel'
+        response-stream:
+          $ref: '#/components/schemas/Kennel'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Kennel'
+      responses:
+        '200':
+          description: The kennel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kennel'
+  /conditional/bearer:
+    post:
+      operationId: conditionalBearer
+      security: [bearer: []]
+      x-fern-streaming:
+        stream-condition: $request.stream
+        response:
+          $ref: '#/components/schemas/Kennel'
+        response-stream:
+          $ref: '#/components/schemas/Kennel'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Kennel'
+      responses:
+        '200':
+          description: The kennel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kennel'
+  /conditional/oauth:
+    post:
+      operationId: conditionalOauth
+      security: [oauth: []]
+      x-fern-streaming:
+        stream-condition: $request.stream
+        response:
+          $ref: '#/components/schemas/Kennel'
+        response-stream:
+          $ref: '#/components/schemas/Kennel'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Kennel'
+      responses:
+        '200':
+          description: The kennel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kennel'
+  /conditional/either:
+    post:
+      operationId: conditionalEither
+      security: [{bearer: []}, {}]
+      x-fern-streaming:
+        stream-condition: $request.stream
+        response:
+          $ref: '#/components/schemas/Kennel'
+        response-stream:
+          $ref: '#/components/schemas/Kennel'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Kennel'
+      responses:
+        '200':
+          description: The kennel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kennel'
+  /streamed/open:
+    post:
+      operationId: watchOpen
+      security: []
+      x-fern-streaming: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamedOpen'
+      responses:
+        '200':
+          description: The kennel, as it changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamedOpen'
+  /streamed/bearer:
+    post:
+      operationId: watchBearer
+      security: [bearer: []]
+      x-fern-streaming: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamedBearer'
+      responses:
+        '200':
+          description: The kennel, as it changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamedBearer'
+  /streamed/oauth:
+    post:
+      operationId: watchOauth
+      security: [oauth: []]
+      x-fern-streaming: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamedOauth'
+      responses:
+        '200':
+          description: The kennel, as it changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamedOauth'
+  /streamed/either:
+    post:
+      operationId: watchEither
+      security: [{bearer: []}, {}]
+      x-fern-streaming: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamedEither'
+      responses:
+        '200':
+          description: The kennel, as it changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StreamedEither'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    oauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://kennels.example.com/token
+          scopes: {}
+  schemas:
+    Kennel:
+      type: object
+      properties:
+        name:
+          type: string
+        stream:
+          type: boolean
+    StreamedOpen:
+      type: object
+      properties:
+        name:
+          type: string
+        open:
+          type: boolean
+    StreamedBearer:
+      type: object
+      properties:
+        name:
+          type: string
+        open:
+          type: boolean
+    StreamedOauth:
+      type: object
+      properties:
+        name:
+          type: string
+        open:
+          type: boolean
+    StreamedEither:
+      type: object
+      properties:
+        name:
+          type: string
+        open:
+          type: boolean

@@ -106,8 +106,8 @@ the closeout re-measure of 2026-12-27
 
 | gap | document | lines of this departure, per mode |
 |---|---|---|
-| `output:4fbb31b4d457/optional-param-ref-to-allof-alias-minimal-call-unrecognised` | hearthchain/node-jvm (`4fbb31b4d457`) | 6 |
-| `output:09465bcdf6ce/optional-param-ref-to-allof-alias-minimal-call-unrecognised` | wavesplatform/Waves (`09465bcdf6ce`) | 3 |
+| `output:4fbb31b4d457/optional-param-ref-to-allof-alias-minimal-call-unrecognised` | hearthchain/node-jvm (`4fbb31b4d457`) | 6, and 3 for the list below |
+| `output:09465bcdf6ce/optional-param-ref-to-allof-alias-minimal-call-unrecognised` | wavesplatform/Waves (`09465bcdf6ce`) | 3, and 3 for the list below |
 | `output:97ef59ca8e5b/query-oneof-first-ref-member-example` | pocketnetteam/bastyon-video (`97ef59ca8e5b`) | 33 |
 | `output:1d8adb143207/query-oneof-first-ref-member-example` | WebFuzzing/EvoMaster's PeerTube copy (`1d8adb143207`) | 33 |
 
@@ -115,3 +115,34 @@ the closeout re-measure of 2026-12-27
 `fernapi/fern-python-sdk` 5.41.3, the pair certified when it was taken; where it
 says "the certified pair" it means that pair. It has not been re-measured at
 the current certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0.
+
+## An example an `allOf` member annotates
+
+A shift-planning document (sha256 prefix `356c4f64`) types the optional query parameters
+`user_id` and `group_ids[]` by components whose `allOf` holds an inline member giving
+the example. The stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk
+5.42.0) passes `user_id="user1"` and `group_ids=["group1"]` (`group_ids_array=` in
+Markdown, a name the method does not have); crozier leaves both out by the ruling above.
+
+The journey
+`comparison_rules::a_minimal_call_leaves_out_an_example_an_all_of_member_annotates`
+holds the rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:356c4f642257/minimal-call-annotated-member-example`.
+
+## A list of an aliased component
+
+The same two documents give `GET /assets/balance/{address}` an optional query list `id` whose
+items are `$ref AssetId`, `AssetId: {title, allOf: [$ref Hash]}`. In both enum modes the pair
+passes `id=["<Hash's example>"]` in `reference.md` and in both docstrings of
+`src/fern/assets/client.py`; crozier leaves `id` out by the ruling above. Until 2026-12-31 the
+comparison explained those three lines by another departure, `read-only-request-example-field`,
+which read any argument named like a read-only property as one. That rule now reads the class the
+argument is passed to, and this one follows an item's alias chain to its root's example.
+
+The journey `comparison_rules::a_minimal_call_leaves_out_a_list_of_an_aliased_component` holds
+it, with the alias's own example as the near miss it reports. The
+[measurement record](../../byte-match-ledger-measurements/causes.tsv) holds the gaps as
+`output:09465bcdf6ce/optional-array-param-alias-item-minimal-call-unrecognised` and
+`output:4fbb31b4d457/optional-array-param-alias-item-minimal-call-unrecognised`.

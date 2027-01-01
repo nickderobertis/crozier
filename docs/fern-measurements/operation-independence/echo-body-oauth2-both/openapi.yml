@@ -1,0 +1,87 @@
+openapi: 3.0.3
+info:
+  title: Freight desk
+  version: 1.0.0
+servers:
+  - url: https://freight.example.com
+paths:
+  /parcels:
+    post:
+      operationId: fileParcel
+      security:
+        - gate: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Parcel"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+  /waybills:
+    post:
+      operationId: fileWaybill
+      security:
+        - {}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Waybill"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Waybill"
+  /manifests:
+    post:
+      operationId: fileManifest
+      security:
+        - gate: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Manifest"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Manifest"
+components:
+  securitySchemes:
+    gate:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://freight.example.com/token
+          scopes: {}
+  schemas:
+    Parcel:
+      type: object
+      properties:
+        weight:
+          type: string
+    Receipt:
+      type: object
+      properties:
+        stamp:
+          type: string
+    Waybill:
+      type: object
+      properties:
+        consignee:
+          type: string
+    Manifest:
+      type: object
+      properties:
+        carrier:
+          type: string

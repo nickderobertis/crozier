@@ -67,6 +67,9 @@ property `name`. The case is
 `a_required_nullable_property_is_passed_none_in_the_docstring`, and the journey
 is `spec_pool_example_calls::a_required_nullable_enum_or_form_field_is_none`.
 
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:e5477342e0d2/form-required-nullable-none`.
+
 Where the argument belongs to a constructor Fern writes on one line, the
 added `content=None,` keeps ruff's magic trailing comma, so crozier writes
 the constructor exploded. In the witness 37659aafcad6 (both enum modes),
@@ -109,3 +112,17 @@ in `src/departures/required_nullable.rs`. The journey
 `gap_ledger_examples::a_string_item_of_an_object_list_and_a_nullable_unknown_take_the_pair_s_values`
 asserts the docstring line. Its full-schema twin sends every worked call
 through the generated SDK and validates each request against the whole schema.
+
+## A property that can only be null
+
+An authority-binding document (sha256 prefix `ba0847aa`, OpenAPI 3.1) requires
+`priorCheckpoint` and `nextPhaseIndex`, each `{type: 'null'}` in some alternatives. The
+stored tree (the certified pair, Fern CLI 5.216.0 / fern-python-sdk 5.42.0) leaves them
+out of the worked call, which the schema refuses for the missing required property; null
+is the only value it admits, and crozier passes `None`.
+
+The journey `comparison_rules::a_null_only_required_property_is_passed_none` holds the
+rule, with a near miss it reports.
+
+The [measurement record](../../byte-match-ledger-measurements/causes.tsv) holds this gap
+as `output:ba0847aa7946/null-only-required-field-none`.

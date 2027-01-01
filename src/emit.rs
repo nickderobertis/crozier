@@ -7728,14 +7728,16 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                         // and `IpsecCryptoProfiles` are shared, described and
                         // partly required, and each rides a `SubTenantName` — and
                         // so does a body with no required member at all, which is
-                        // what leaves the echo `Message` of the same-`$ref` case
+                        // what leaves the `Message` an operation also answers with
                         // (one optional field) its header. Every other way to be
                         // shared keeps it:
                         // bodies declaring `required: true` or sent whole retain
                         // the header. Adyen's `GrantInfo` is posted by one operation.
                         // A titled component passed whole escapes it
-                        // (`titled_whole_body`).
+                        // (`titled_whole_body`), and so does a `stream-condition`
+                        // body, which is sent with the condition beside it.
                         && !(ep.body_schema_shared
+                            && ep.stream_condition.is_none()
                             && !titled_whole_body
                             && !ep.body_declared_required
                             && !body.all_fields_required()
@@ -7803,20 +7805,10 @@ fn append_request_call_args(lines: &mut Vec<String>, ep: &Endpoint, imports: &mu
                             && ep.stream_condition.is_none()
                             && (ep.body_media_alternatives || !ep.body_schema_titled))
                         // A query parameter beside the body keeps the header
-                        // through both drops below, the same exception the shared
+                        // through the drop below, the same exception the shared
                         // and surviving-schema drops above already record: SFTPGo's
                         // `loaddata_from_request_body` posts an open, unnamed body
-                        // beside two, and Fern keeps its content type. A titled
-                        // schema escapes the same-`$ref` drop as it escapes the
-                        // surviving-schema one above: measured at Fern 5.20.0
-                        // (not re-measured at the certified pair), a
-                        // titled `Message` echoed back by an unauthenticated
-                        // operation keeps the header that Airflow's untitled
-                        // `Pool` loses.
-                        && !(ep.query_params.is_empty()
-                            && matches!(body, RequestBody::Inline(_))
-                            && ep.body_response_same_ref
-                            && !ep.body_schema_titled)
+                        // beside two, and Fern keeps its content type.
                         // A `stream-condition` body escapes this drop as it
                         // escapes the surviving-schema one above, and for the
                         // same reason: Fern sends the condition beside it.
@@ -18435,7 +18427,6 @@ mod tests {
             body_demands: Default::default(),
             body_rejection: None,
             field_demanded_objects: Vec::new(),
-            body_response_same_ref: false,
             body_schema_is_success_response: false,
             response,
             response_may_be_empty: false,
