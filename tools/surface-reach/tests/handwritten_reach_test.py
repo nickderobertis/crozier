@@ -1230,7 +1230,9 @@ OUTCOMES = (
             lacks=((RAW, '"content-type"'),),
         ),
         Run(
-            operation_document(echo_paths("Litter"), BEARER + "  schemas:\n" + KENNEL + LITTERS, "security:\n  - bearerAuth: []\n"),
+            operation_document(
+                echo_paths("Litter"), BEARER + "  schemas:\n" + KENNEL + LITTERS, "security:\n  - bearerAuth: []\n"
+            ),
             holds=((RAW, '"content-type": "application/json"'),),
             lacks=(("__init__.py", "Kennel"),),
         ),
@@ -1238,12 +1240,18 @@ OUTCOMES = (
     Outcome(
         "combo-echo-body-effective-anonymous",
         Run(
-            operation_document(echo_paths(), BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n  - {}\n"),
+            operation_document(
+                echo_paths(), BEARER + "  schemas:\n" + KENNEL, "security:\n  - bearerAuth: []\n  - {}\n"
+            ),
             holds=(("types/kennel.py", "class Kennel("),),
             lacks=((RAW, '"content-type"'),),
         ),
         Run(
-            operation_document(echo_paths("Litter"), BEARER + "  schemas:\n" + KENNEL + LITTERS, "security:\n  - bearerAuth: []\n  - {}\n"),
+            operation_document(
+                echo_paths("Litter"),
+                BEARER + "  schemas:\n" + KENNEL + LITTERS,
+                "security:\n  - bearerAuth: []\n  - {}\n",
+            ),
             holds=((RAW, '"content-type": "application/json"'),),
             lacks=(("__init__.py", "Kennel"),),
         ),
@@ -1256,7 +1264,9 @@ OUTCOMES = (
             lacks=((RAW, '"content-type"'),),
         ),
         Run(
-            operation_document(echo_paths("Litter"), OAUTH + "  schemas:\n" + KENNEL + LITTERS, "security:\n  - kennelOAuth: []\n"),
+            operation_document(
+                echo_paths("Litter"), OAUTH + "  schemas:\n" + KENNEL + LITTERS, "security:\n  - kennelOAuth: []\n"
+            ),
             holds=((RAW, '"content-type": "application/json"'),),
             lacks=(("__init__.py", "Kennel"),),
         ),
