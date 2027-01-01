@@ -2725,7 +2725,7 @@ PORT_PINS = (
         "CASES",
         "src/ir.rs::prop_type_ref",
         "that the ordered prop_type_ref case reading still covers the same gates, arms and fallthroughs",
-        "556497794cf88672",
+        "19ec75c4da24604d",
     ),
     PortPin(
         "CASES.ref_to_class",
