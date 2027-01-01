@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.215](https://github.com/nickderobertis/crozier/compare/v0.0.214...v0.0.215) - 2027-01-01
+
+### Fixed
+
+- *(generator)* type properties, maps and responses as Fern does ([#1258](https://github.com/nickderobertis/crozier/pull/1258))
+
 ## [0.0.214](https://github.com/nickderobertis/crozier/compare/v0.0.213...v0.0.214) - 2027-01-01
 
 ### Fixed
