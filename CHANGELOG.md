@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.212](https://github.com/nickderobertis/crozier/compare/v0.0.211...v0.0.212) - 2026-12-31
+
+### Fixed
+
+- *(generator)* type and document request bodies as Fern does ([#1250](https://github.com/nickderobertis/crozier/pull/1250))
+
 ## [0.0.211](https://github.com/nickderobertis/crozier/compare/v0.0.210...v0.0.211) - 2026-12-31
 
 ### Fixed
