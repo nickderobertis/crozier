@@ -6,6 +6,12 @@ Commit messages; do not edit released sections by hand.
 
 ## [Unreleased]
 
+## [0.0.214](https://github.com/nickderobertis/crozier/compare/v0.0.213...v0.0.214) - 2027-01-01
+
+### Fixed
+
+- *(generator)* match Fern's call arguments, content types and form fields ([#1256](https://github.com/nickderobertis/crozier/pull/1256))
+
 ## [0.0.213](https://github.com/nickderobertis/crozier/compare/v0.0.212...v0.0.213) - 2027-01-01
 
 ### Fixed
