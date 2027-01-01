@@ -719,7 +719,7 @@ when the two differ.
 ### `minimal-worked-call-optional-parameter`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of an operation with an optional query parameter that annotates a $ref through allOf whose target declares an example, is a $ref to a component that is such an allOf alias (followed to the end of its alias chain, whose example is the one passed), is a oneOf or anyOf whose first member is a $ref declaring a scalar example, or is an array over $ref items with a parameter-level array example. The example may stand on a member of the referenced component's allOf, and on the $ref items of an array.
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of an operation with an optional query parameter that annotates a $ref through allOf whose target declares an example, is a $ref to a component that is such an allOf alias (followed to the end of its alias chain, whose example is the one passed), is a oneOf or anyOf whose first member is a $ref declaring a scalar example, or is an array over $ref items with a parameter-level array example. The example may stand on a member of the referenced component's allOf, and on the $ref items of an array, which may themselves be such an allOf alias.
 - **Fern writes:** Passes the optional argument with that declared value (sort="created_at desc", entity_type=["http://pcdm.org/models#Collection"]).
 - **crozier writes:** Leaves the optional argument out of the call, so the worked call is minimal.
 - **Why:** The user's design-review ruling 4, minimal-worked-call: a worked call is a minimal call carrying the required parameters only, so crozier leaves every optional parameter out of it, even one with a declared example. The certified output passes these arguments; the ruling is followed and that evidence is recorded in the note.
@@ -881,7 +881,7 @@ when the two differ.
 ### `read-only-request-example-field`
 
 - **Kind:** `usefulness`
-- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of a request body built from a declared example that gives a readOnly property a value, where the body is an undiscriminated union of models.
+- **Trigger:** A worked example (README.md, reference.md, each client.py docstring) of a request body built from a declared example that gives a readOnly property a value, where the body is an undiscriminated union of models. The property is readOnly on the schema of the class the argument is passed to.
 - **Fern writes:** The read-only property passed with the example's value, request=Interface(name="bridge0", link=True, kind=Kinds.BRIDGE).
 - **crozier writes:** The property left out, request=Interface(name="bridge0", kind=Kinds.BRIDGE), as in every other request example; every other argument and line is retained.
 - **Why:** A readOnly property is server-populated: a client sending it shows a request the API ignores or rejects. The pair itself leaves such a property out of a request example whose body is a model, or an array of union items, so this shape is its outlier. Kept by the certified-pair gap ledger's planner ruling that crozier-more-useful rows become catalogued departures (row readonly-property-in-declared-request-example).

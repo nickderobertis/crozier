@@ -50,10 +50,21 @@ responses either way.
 
 ## The parity rule
 
-`src/departures/read_only.rs` collects the wire name of every property whose
-schema, or the schema its `$ref` names, is `readOnly: true`. In a worked
-example it claims a run of lines that only Fern's side holds (nothing inserted
-beside it) and that is exactly one keyword argument naming such a property:
-one `<kw>=…,` line, or a value opened on its first line whose later lines sit
-deeper until the line closing it. Any other argument, and a read-only value
-crozier writes differently, are refused. Its unit tests are in that module.
+`src/departures/read_only.rs` records, for each class a worked call can build,
+the wire names its schema declares `readOnly: true`, itself or through the schema
+a property's `$ref` names: a component's own properties, those of its `$ref` and
+`allOf` parents, and for a union's variant wrapper (`Union_Tag`) those of the
+union and the variant. In a worked example it claims a run of lines that only
+Fern's side holds (nothing inserted beside it) and that is exactly one keyword
+argument, passed to a call of such a class (`request=Interface(`), naming one of
+that class's own read-only properties: one `<kw>=…,` line, or a value opened on
+its first line whose later lines sit deeper until the line closing it.
+
+Any other argument, and a read-only value crozier writes differently, are
+refused. So is an argument of a client method, or of another class, that only
+shares the name: until 2026-12-31 the rule read the name alone, and explained an
+optional query list `id` of two documents as read-only
+([`minimal-worked-call-optional-parameter`](minimal-worked-call-optional-parameter.md)
+is its departure). The module's unit tests and
+`comparison_rules::a_read_only_field_is_excused_only_inside_the_model_that_declares_it`
+hold both halves.

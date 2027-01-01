@@ -3033,3 +3033,10 @@ when that task finished, with the differences other tasks owned still in them. O
 six, and the 40 rows (20 specs, both enum modes) that still read `differs` were re-taken on it:
 every one is `match`. `comparisons.tsv` holds those results, and none of its rows reads `differs`.
 No Fern ran for them.
+
+**A rule that hid its reason (2026-12-31).** `read-only-request-example-field` excused an argument
+whose name is read-only on any schema, and so explained a list `id` that Waves (`09465bcdf6ce`) and
+hearthchain (`4fbb31b4d457`) take as an optional query parameter. crozier leaves that list out by
+the minimal-call ruling, so `minimal-worked-call-optional-parameter` now explains it, and the
+read-only rule asks the class the argument is passed to. The four rows were re-taken: each still
+reads `match`, with the same number of departures.

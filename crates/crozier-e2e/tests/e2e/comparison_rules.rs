@@ -1470,6 +1470,134 @@ week_date="week_date","#,
     );
 }
 
+/// `optional-array-param-alias-item-minimal-call-unrecognised`: the items of an
+/// optional list are an alias of a component that declares the example, and the
+/// alias declares another.
+const ALIASLIST: &str = r#"openapi: 3.0.3
+info: {title: Hive, version: "1"}
+paths:
+  /assets:
+    get:
+      operationId: get_assets
+      tags: [assets]
+      parameters:
+        - name: id
+          in: query
+          schema: {type: array, items: {$ref: '#/components/schemas/AssetId'}}
+        - {name: address, in: query, required: true, schema: {type: string}}
+      responses: {'200': {description: ok, content: {application/json: {schema: {type: string}}}}}
+components:
+  schemas:
+    Hash: {type: string, example: aaaa1111}
+    AssetId: {title: Asset ID, example: bbbb2222, allOf: [{$ref: '#/components/schemas/Hash'}]}
+"#;
+
+#[test]
+fn a_minimal_call_leaves_out_a_list_of_an_aliased_component() {
+    let wrapped = r#"id=[
+    "aaaa1111"
+],
+address="address","#;
+    let edits: Vec<Edit> = [
+        twice(
+            "src/fern/assets/client.py",
+            12,
+            r#"address="address","#,
+            r#"id=["aaaa1111"],
+address="address","#,
+        ),
+        twice("README.md", 4, r#"address="address","#, wrapped),
+        vec![lines("reference.md", 4, r#"address="address","#, wrapped)],
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    assert_departures(
+        ALIASLIST,
+        &edits,
+        &["minimal-worked-call-optional-parameter"],
+    );
+    // Near miss: the alias's own example, which the pair never passes.
+    assert_unrelated_difference_reported(
+        ALIASLIST,
+        &edits,
+        edit("reference.md", "aaaa1111", "bbbb2222"),
+    );
+}
+
+/// `read-only-request-example-field`: `link` is read-only on `Interface`, whose
+/// declared request example gives it, and is also an optional argument of
+/// `find_interfaces`.
+const READONLYLINK: &str = r#"openapi: 3.0.3
+info: {title: Hive, version: "1"}
+paths:
+  /interfaces:
+    get:
+      operationId: find_interfaces
+      tags: [interfaces]
+      parameters:
+        - {name: area, in: query, required: true, schema: {type: string}}
+        - {name: link, in: query, schema: {type: boolean}}
+      responses: {'200': {description: ok, content: {application/json: {schema: {type: string}}}}}
+    post:
+      operationId: create_interface
+      tags: [interfaces]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {oneOf: [{$ref: '#/components/schemas/Interface'}, {$ref: '#/components/schemas/Vlan'}]}
+            examples: {bridge: {value: {name: bridge0, link: true}}}
+      responses: {'200': {description: ok, content: {application/json: {schema: {type: string}}}}}
+components:
+  schemas:
+    Interface:
+      type: object
+      required: [name]
+      properties: {name: {type: string}, link: {type: boolean, readOnly: true}}
+    Vlan:
+      type: object
+      required: [tag]
+      properties: {tag: {type: integer}}
+"#;
+
+#[test]
+fn a_read_only_field_is_excused_only_inside_the_model_that_declares_it() {
+    let edits: Vec<Edit> = [
+        twice(
+            "src/fern/interfaces/client.py",
+            16,
+            r#"name="bridge0","#,
+            r#"name="bridge0",
+link=True,"#,
+        ),
+        vec![lines(
+            "reference.md",
+            8,
+            r#"name="bridge0","#,
+            r#"name="bridge0",
+link=True,"#,
+        )],
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    assert_departures(READONLYLINK, &edits, &["read-only-request-example-field"]);
+    // Near miss: the same name as an argument of a method, which no schema makes
+    // read-only.
+    assert_unrelated_difference_reported(
+        READONLYLINK,
+        &edits,
+        lines(
+            "reference.md",
+            4,
+            r#"area="area","#,
+            r#"area="area",
+link=True,"#,
+        ),
+    );
+}
+
 /// `closed-empty-object-example-repeated-neighbours` and
 /// `closed-empty-object-example-rule-imprecise`: two operations take the closed empty
 /// object in calls that end alike, a third an open object whose example is `{}`,
@@ -2305,6 +2433,8 @@ sdk_env_full_schema!("comparison_rules.rs";
     a_property_one_arm_demands_is_passed_to_its_own_model,
     a_union_members_all_of_requirement_is_passed_to_that_member,
     a_minimal_call_leaves_out_an_example_an_all_of_member_annotates,
+    a_minimal_call_leaves_out_a_list_of_an_aliased_component,
+    a_read_only_field_is_excused_only_inside_the_model_that_declares_it,
     equal_looking_closed_empty_bodies_are_each_explained,
     an_unused_json_import_is_explained_beside_a_mention_of_json,
     a_list_of_binary_parts_is_passed_bytes,

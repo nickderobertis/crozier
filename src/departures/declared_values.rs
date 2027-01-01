@@ -2129,6 +2129,19 @@ fn annotated_member_example<'a>(source: &'a OpenApi, schema: &'a Schema) -> Opti
         })?
 }
 
+/// The example a list's `$ref` item takes from the component it names: an alias's
+/// from the end of its chain, as a scalar parameter's is ([`alias_chain_root`]),
+/// else the one an `allOf` member annotates. Waves' `id` takes `AssetId` items,
+/// `AssetId: allOf: [$ref Hash]`, and the pair passes `Hash`'s example alone in
+/// the list. Driven by `comparison_rules.rs`
+/// `a_minimal_call_leaves_out_a_list_of_an_aliased_component`.
+fn item_example<'a>(source: &'a OpenApi, items: &'a Schema) -> Option<&'a Value> {
+    match alias_chain_root(source, resolve(source, items)) {
+        Some(root) => root.example.as_ref(),
+        None => annotated_member_example(source, items),
+    }
+}
+
 /// Whether `name` is the argument a worked call of `rel` passes `parameter` as:
 /// Fern's Markdown spells a `[]` parameter `<name>_array`.
 fn worked_call_keyword(rel: &str, parameter: &Parameter, name: &str) -> bool {
@@ -2145,8 +2158,9 @@ fn worked_call_keyword(rel: &str, parameter: &Parameter, name: &str) -> bool {
 /// certified pair passes them, with the literal the pair writes: one annotating a
 /// `$ref` through `allOf`, worked from the target's example (Kong's `sort`), an
 /// array over `$ref` items with a parameter-level array example (ro-crate-api's
-/// `entityType`), and a `$ref`, or an array of one, whose component takes its
-/// example from an inline `allOf` member ([`annotated_member_example`]).
+/// `entityType`), and a `$ref`, or an array of one, whose component is an alias
+/// ([`alias_chain_root`]) or takes its example from an inline `allOf` member
+/// ([`annotated_member_example`]).
 fn minimal_call_omissions(source: &OpenApi) -> Vec<(&Parameter, String)> {
     let mut out = Vec::new();
     for (_, parameters) in source_operations(source) {
@@ -2226,7 +2240,7 @@ fn minimal_call_omissions(source: &OpenApi) -> Vec<(&Parameter, String)> {
                     schema
                         .items
                         .as_deref()
-                        .and_then(|items| annotated_member_example(source, items))
+                        .and_then(|items| item_example(source, items))
                         .and_then(crate::ir::example_literal),
                 ) {
                     out.push((parameter, format!("[{literal}]")));
@@ -3592,13 +3606,27 @@ mod tests {
                     {"name": "must", "in": "query", "required": true,
                      "example": ["gamma"],
                      "schema": {"type": "array",
-                                "items": {"$ref": "#/components/schemas/Kind"}}}
+                                "items": {"$ref": "#/components/schemas/Kind"}}},
+                    {"name": "assets", "in": "query",
+                     "schema": {"type": "array",
+                                "items": {"$ref": "#/components/schemas/AssetId"}}},
+                    {"name": "bare", "in": "query",
+                     "schema": {"type": "array",
+                                "items": {"$ref": "#/components/schemas/BareId"}}},
+                    {"name": "owners", "in": "query", "required": true,
+                     "schema": {"type": "array",
+                                "items": {"$ref": "#/components/schemas/AssetId"}}}
                 ],
                 "responses": {"204": {"description": "ok"}}
             }}},
             "components": {"schemas": {
                 "Sort": {"type": "string", "example": "name desc"},
-                "Kind": {"type": "string"}
+                "Kind": {"type": "string"},
+                "Hash": {"type": "string", "example": "aaaa1111"},
+                "AssetId": {"title": "Asset", "example": "bbbb2222",
+                            "allOf": [{"$ref": "#/components/schemas/Hash"}]},
+                "BareId": {"example": "cccc3333",
+                           "allOf": [{"$ref": "#/components/schemas/Kind"}]}
             }}
         }))
     }
@@ -3626,6 +3654,9 @@ mod tests {
             "    kinds=[\n        \"alpha\"\n    ],\n",
             "    kinds=[\"alpha\"],\n",
             "    sort=\"name desc\",\n    kinds=[\"alpha\"],\n",
+            // An item that is an alias, worked from the component it names.
+            "    assets=[\n        \"aaaa1111\"\n    ],\n",
+            "    assets=[\"aaaa1111\"],\n",
         ] {
             let compared = compare(held);
             assert!(compared.residual.is_none(), "{held}");
@@ -3646,6 +3677,11 @@ mod tests {
             "    plain=[\"beta\"],\n",
             "    must=[\"gamma\"],\n",
             "    sort=\"name desc\",\n    limit=1,\n",
+            // An alias's own example, an alias whose component declares none, and
+            // a required list of aliases.
+            "    assets=[\"bbbb2222\"],\n",
+            "    bare=[\"cccc3333\"],\n",
+            "    owners=[\"aaaa1111\"],\n",
         ] {
             assert!(compare(adjacent).residual.is_some(), "{adjacent}");
         }

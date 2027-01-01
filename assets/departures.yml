@@ -1269,7 +1269,8 @@
     is the one passed), is a oneOf or anyOf whose first member is a $ref
     declaring a scalar example, or is an array over $ref items with a
     parameter-level array example. The example may stand on a member of the
-    referenced component's allOf, and on the $ref items of an array.
+    referenced component's allOf, and on the $ref items of an array, which may
+    themselves be such an allOf alias.
   fern: >-
     Passes the optional argument with that declared value (sort="created_at
     desc", entity_type=["http://pcdm.org/models#Collection"]).
@@ -1653,7 +1654,8 @@
   trigger: >-
     A worked example (README.md, reference.md, each client.py docstring) of a
     request body built from a declared example that gives a readOnly property
-    a value, where the body is an undiscriminated union of models.
+    a value, where the body is an undiscriminated union of models. The
+    property is readOnly on the schema of the class the argument is passed to.
   fern: >-
     The read-only property passed with the example's value,
     request=Interface(name="bridge0", link=True, kind=Kinds.BRIDGE).
