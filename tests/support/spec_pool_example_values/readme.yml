@@ -1,0 +1,34 @@
+# The one operation the README works: untyped values too long, or in a place, that
+# crozier once spread over lines. Written by hand from the causes' triggers; see
+# crates/crozier-e2e/tests/e2e/spec_pool_example_values.rs.
+openapi: 3.0.3
+info: { title: Readme values, version: 1.0.0 }
+servers: [{ url: "https://example.com" }]
+paths:
+  /tests:
+    post:
+      tags: [tests]
+      operationId: createTest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schema, step]
+              properties:
+                schema: { description: Any JSON Schema. }
+                step: { $ref: "#/components/schemas/Step" }
+            example:
+              schema: { type: object, required: [name, species], properties: { name: { type: string }, species: { type: string } } }
+              step: { url: /pets, headers: { Accept: text/plain }, json: { name: mickey, species: dog } }
+      responses: { "204": { description: Done } }
+components:
+  schemas:
+    Step:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
+        headers: { type: object, additionalProperties: { type: string } }
+        json: { description: The body to send. }

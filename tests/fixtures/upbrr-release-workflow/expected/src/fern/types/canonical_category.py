@@ -1,0 +1,3 @@
+
+
+CanonicalCategory = str

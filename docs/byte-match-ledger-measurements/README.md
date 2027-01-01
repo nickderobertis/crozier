@@ -28,7 +28,9 @@ specs came after it
 then those of 21 more
 ([2026-12-29](#tagged-unions-of-the-downloaded-specs-2026-12-29)),
 and those of the 25 whose worked calls differed
-([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)).
+([2026-12-30](#worked-example-calls-of-the-downloaded-specs-2026-12-30)),
+and of the 20 whose example values did
+([2026-12-30](#example-values-of-the-downloaded-specs-2026-12-30)).
 
 Every pair tree used came from the certified-tree store
 (`~/.cache/crozier/certified-trees/fern-5.216.0_python-5.42.0/`) or was
@@ -2863,3 +2865,40 @@ the task that owns it. Five of the matching specs are goldens, corpus rows 7465 
 sixth, `7d563b9a8294`, is not one: its only grant limits what a copy may be used for,
 which [`docs/corpus-licensing.md`](../corpus-licensing.md) refuses, so only its hash, its
 source and its two results are recorded here.
+
+## Example values of the downloaded specs (2026-12-30)
+
+20 of the downloaded specs that Fern accepts showed one of 17 causes in how a declared example
+becomes a Python value: a number given for a string, an empty list or map, a union, a nested
+model, or an untyped value. crozier follows the pair on all 17, and none is a Fern bug or a
+departure. Each has a row in [`causes.tsv`](causes.tsv) for every spec showing it, naming the
+function that holds the rule and the test or golden that holds the fix.
+
+[`comparisons.tsv`](comparisons.tsv) holds the 40 comparisons of these specs, both enum modes of
+each. No Fern ran for them.
+
+| outcome | rows | specs |
+|---|---:|---:|
+| `match` | 18 | 9 |
+| `differs` | 22 | 11 |
+
+No remaining difference comes from one of the 17 causes: `detail` names each cause left and the task
+of the same plan that owns it. Five of the matching specs are goldens, corpus rows 7565 to 7569.
+
+Two causes sit under a difference another task owns, so the spec's own comparison cannot show the
+repair yet. Each was shown on a copy of the document rewritten to avoid the other cause:
+
+- **`list-example-union-first-member-unknown-required`** (`bcb5d0964539`): the item's members declare
+  `type: object`, which leaves the item untyped (`array-component-inline-union-typed-object-members`).
+  With that `type` removed from the three members, all 183 files match the stored tree.
+- **`number-example-for-string-field`** (`ff09ec0fa152`): the address holding `postal_code` is an array
+  item crozier declares a model for (`annotated-sole-ref-array-item`). With the annotations beside
+  each item's lone `$ref` removed, the three worked calls of `reference.md` and the docstrings pass
+  `postal_code="78756-3717"`, as the stored tree does.
+
+Two neighbours of the causes were settled by goldens already committed:
+
+- An empty map never takes the property's own example, as an empty list does: SumUp's
+  `affiliate.tags: {}` is worked `{"key": "value"}`, though `tags` declares two entries.
+- An empty object leaves out an optional model that requires nothing (`mosip-esignet`'s
+  `claims.id_token`).

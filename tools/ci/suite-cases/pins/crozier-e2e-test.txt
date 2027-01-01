@@ -346,6 +346,7 @@ crozier-e2e::e2e contribly_com_matches_fern_output
 crozier-e2e::e2e cookie_parameters_matches_fern_output
 crozier-e2e::e2e corpus_fixture_aliases_resolve_to_registered_goldens
 crozier-e2e::e2e corpus_registration_readers_accept_rustfmt_wrapping
+crozier-e2e::e2e couchbase_cloud_matches_fern_output
 crozier-e2e::e2e cphos_ai_question_matches_fern_output
 crozier-e2e::e2e cradl_matches_fern_output
 crozier-e2e::e2e crozier_base_path_alias_matches_and_wins
@@ -492,6 +493,7 @@ crozier-e2e::e2e edcurate_matches_fern_output
 crozier-e2e::e2e ego_microservices_matches_fern_output
 crozier-e2e::e2e electric_sql_matches_fern_output
 crozier-e2e::e2e elexis_server_matches_fern_output
+crozier-e2e::e2e eltako_series64ipm_matches_fern_output
 crozier-e2e::e2e embedpdf_cloudpdf_matches_fern_output
 crozier-e2e::e2e emission_parity::a_cyclic_all_of_base_chain_generates_each_field_once
 crozier-e2e::e2e emission_parity::a_dangling_mapping_outside_the_measured_shape_reads_as_before
@@ -1358,6 +1360,7 @@ crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::a_several_line_oper
 crozier-e2e::e2e pottery_studio_shapes::sdk_env_full_schema::an_all_of_around_one_array_is_that_array
 crozier-e2e::e2e power_pro_v3_matches_fern_output
 crozier-e2e::e2e primitive_default_refusal_recovers_with_declared_types
+crozier-e2e::e2e prism_agent_dereferenced_matches_fern_output
 crozier-e2e::e2e prisma_cloud_entitlement_matches_fern_output
 crozier-e2e::e2e probe_manifest_accepts_a_valid_differential_pair_and_refusal
 crozier-e2e::e2e probe_manifest_refuses_a_differential_pair_that_does_not_isolate_its_feature
@@ -1945,6 +1948,19 @@ crozier-e2e::e2e spec_pool_example_calls::an_object_example_of_a_string_property
 crozier-e2e::e2e spec_pool_example_calls::an_upload_answering_a_file_or_text_has_no_worked_call
 crozier-e2e::e2e spec_pool_example_calls::every_journey_has_its_full_schema_twin
 crozier-e2e::e2e spec_pool_example_calls::sdk_env_full_schema::a_fallback_call_passes_none_for_a_required_nullable_property
+crozier-e2e::e2e spec_pool_example_values::a_scalar_for_a_union_of_models_works_its_first_member
+crozier-e2e::e2e spec_pool_example_values::a_synthesized_member_passes_the_exampled_base_properties
+crozier-e2e::e2e spec_pool_example_values::a_tagged_example_gives_the_shared_properties_their_values
+crozier-e2e::e2e spec_pool_example_values::a_union_example_without_a_known_tag_works_the_first_member
+crozier-e2e::e2e spec_pool_example_values::a_union_led_by_an_unexampled_member_empties_its_list
+crozier-e2e::e2e spec_pool_example_values::a_value_the_field_cannot_take_leaves_its_own_example_or_placeholder
+crozier-e2e::e2e spec_pool_example_values::an_empty_list_in_a_map_takes_the_propertys_name
+crozier-e2e::e2e spec_pool_example_values::an_empty_untyped_list_leaves_its_model_out
+crozier-e2e::e2e spec_pool_example_values::an_untyped_property_passes_its_example_less_empty_values
+crozier-e2e::e2e spec_pool_example_values::every_journey_has_its_full_schema_twin
+crozier-e2e::e2e spec_pool_example_values::sdk_env_full_schema::a_value_the_field_cannot_take_leaves_its_own_example_or_placeholder
+crozier-e2e::e2e spec_pool_example_values::sdk_env_full_schema::the_readme_keeps_an_untyped_value_on_one_line
+crozier-e2e::e2e spec_pool_example_values::the_readme_keeps_an_untyped_value_on_one_line
 crozier-e2e::e2e spec_pool_examples::a_composed_body_passes_its_parents_where_the_pair_does
 crozier-e2e::e2e spec_pool_examples::a_described_scalar_alias_is_worked_with_the_referenced_example
 crozier-e2e::e2e spec_pool_examples::a_nullable_alias_property_drops_the_example_beside_it
@@ -2119,6 +2135,7 @@ crozier-e2e::e2e tamoss_matches_fern_output
 crozier-e2e::e2e taptech_offices_matches_fern_output
 crozier-e2e::e2e text_plain_request_bodies_are_ignored_for_python_generation
 crozier-e2e::e2e tf26_campaigns_matches_fern_output
+crozier-e2e::e2e th1nk_backend_matches_fern_output
 crozier-e2e::e2e the_cleared_env_list_covers_every_variable_the_settings_surface_reads
 crozier-e2e::e2e the_env_layer_filters_audiences_like_the_flags_do
 crozier-e2e::e2e the_env_layer_supplies_the_naming_and_output_settings
@@ -2262,6 +2279,7 @@ crozier-e2e::e2e unsupported_extension_fails
 crozier-e2e::e2e unsupported_openapi_version_fails
 crozier-e2e::e2e unsupported_version_refusal_recovers_with_openapi_31
 crozier-e2e::e2e unwritten_module_imports_names_a_missing_module
+crozier-e2e::e2e upbrr_release_workflow_matches_fern_output
 crozier-e2e::e2e upkeeper_matches_fern_output
 crozier-e2e::e2e valetudo_httpclient_matches_fern_output
 crozier-e2e::e2e vault_courier_sys_matches_fern_output

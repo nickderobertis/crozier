@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "th1nk-backend",
+  "corpus_spec_ref": "9dbc296637fe88c9e4914d72ecf3bfdd327929d7",
+  "corpus_spec_url": "https://raw.githubusercontent.com/uol-esis/Th1nk/9dbc296637fe88c9e4914d72ecf3bfdd327929d7/backend/openapi/openapi.yaml"
+}

@@ -1,0 +1,6 @@
+{
+  "fern_python_sdk_version": "5.42.0",
+  "corpus_spec_name": "couchbase-cloud",
+  "corpus_spec_ref": "7bc0ce52672f82b19d8a35d8cd98e55c87782c48",
+  "corpus_spec_url": "https://raw.githubusercontent.com/couchbaselabs/couchbase-cloud-go-client/7bc0ce52672f82b19d8a35d8cd98e55c87782c48/api/openapi.yaml"
+}

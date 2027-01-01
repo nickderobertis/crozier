@@ -483,8 +483,8 @@ schema-example-empty-object	schema.example:empty-object	src/emit.rs::ExampleCtx:
 schema-example-array-object-element	schema.example:array-object-element	src/emit.rs::ExampleCtx::value_from_example[if let TypeRef::List\(inner\) \x7c TypeRef::Set\(inner\) = t \{]	
 schema-example-missing-required-field	schema.example:missing-required-field	src/emit.rs::ExampleCtx::example_matches_type_through[Some\(TypeDecl::Object\(object\)\) => value.as_object\(\).is_some_and]	
 schema-example-undeclared-field	schema.example:undeclared-field	src/emit.rs::ExampleCtx::example_matches_type_through[Some\(TypeDecl::Object\(object\)\) => value.as_object\(\).is_some_and]	
-schema-example-empty-object-member	schema.example:empty-object-member	src/emit.rs::ExampleCtx::example_call_args[=!value.as_object\(\).is_some_and\(serde_json::Map::is_empty\)]	
-schema-example-empty-array-member	schema.example:empty-array-member	src/emit.rs::ExampleCtx::example_call_args[Some\(serde_json::Value::Array\(items\)\) if items.is_empty\(\) => \{]	
+schema-example-empty-object-member	schema.example:empty-object-member	src/emit.rs::ExampleCtx::example_selects[serde_json::Value::Object\(values\) if values\.is_empty\(\) => \{]	
+schema-example-empty-array-member	schema.example:empty-array-member	src/emit.rs::ExampleCtx::holds_no_example_of[=(?<=Vec::is_empty\) => )true]	
 schema-example-object-on-map	schema.example:object-on-map	src/emit.rs::ExampleCtx::example_matches_type_through[=TypeRef::Dict\(_, _\) => value.is_object\(\),]	
 schema-example-outside-enum	schema.example:outside-enum	src/emit.rs::ExampleCtx::example_matches_type_through[=Some\(TypeDecl::Enum\(decl\)\) => value]	
 schema-example-on-ref-to-alias	schema.example:on-ref-to-alias	src/emit.rs::ExampleCtx::value_from_example[if let Some\(TypeDecl::Alias\(alias\)\) = self.find\(name\) \{]	
@@ -593,7 +593,7 @@ global-headers-extension	openapi.x-fern-global-headers	src/ir.rs::global_headers
 operation-retries-disabled	operation.x-fern-retries:disabled	src/openapi.rs::Operation::retries_disabled,src/emit.rs::retries_disabled_preamble	
 allof-body-example-id-field-order	fixture=jobster-api	src/ir.rs::all_of_required	
 camel-case-tag-group-and-prefix	fixture=kompaz-web-frontend	src/ir.rs::dotted_tag_group_method	
-request-example-nested-null	mediaType.example:nested-null-member	src/emit.rs::ExampleCtx::example_call_args[=^ +!value\.is_null\(\)$]	
+request-example-nested-null	mediaType.example:nested-null-member	src/emit.rs::ExampleCtx::example_selects[=(?<=Value::Null => )false]	
 response-without-description-blank-line	fixture=amrc-acs-directory	src/emit.rs::push_return_doc[=None => \{\}]	
 media-type-event-stream-event-dispatch	operation.responses:event-stream-event-dispatch	src/ir.rs::sse_event_dispatch[if !discriminator\.mapping\.is_empty\(\) \{]	
 operation-id-hyphenated-tag-method	fixture=parcelis-api	src/ir.rs::tag_location	
